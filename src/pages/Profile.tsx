@@ -1,3 +1,4 @@
+import MemberShop from '@/components/admin/MemberShop';
 import React, { useState, useEffect, useRef } from 'react';
 import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { useNavigate } from 'react-router-dom';
@@ -268,6 +269,7 @@ const Profile: React.FC = () => {
           <ProfileSidebar talentPresence={talentPresence} userName={displayProfile.name} userAvatar={displayProfile.avatar_url || displayProfile.avatar} activeSection={activeSection} onSectionChange={handleSectionChange} />
         </div>
         <div className="lg:col-span-3 space-y-6">
+          {userId && <MemberShop userId={userId} />}
           {userId && <Talent360Tab userId={userId} profile={displayProfile} onProfileUpdate={(u) => setProfile((p: any) => ({ ...p, ...u }))} />}
 
 

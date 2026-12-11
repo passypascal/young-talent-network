@@ -1,0 +1,42 @@
+CREATE OR REPLACE FUNCTION public.can_manage_content() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT public.is_super_admin() OR public.has_role(auth.uid(),'admin') $$;
+REVOKE EXECUTE ON FUNCTION public.can_manage_content() FROM public,anon; GRANT EXECUTE ON FUNCTION public.can_manage_content() TO authenticated,service_role;
+ALTER TABLE public.posts ADD COLUMN publication_identity text NOT NULL DEFAULT 'personal', ADD COLUMN created_by uuid;
+ALTER TABLE public.events ADD COLUMN publication_identity text NOT NULL DEFAULT 'personal', ADD COLUMN created_by uuid;
+ALTER TABLE public.marketplace_listings ADD COLUMN publication_identity text NOT NULL DEFAULT 'personal', ADD COLUMN created_by uuid;
+CREATE OR REPLACE FUNCTION public.guard_content_identity() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN
+IF NEW.publication_identity NOT IN ('personal','admin','yat') THEN RAISE EXCEPTION 'Invalid publication identity'; END IF;
+IF TG_OP='INSERT' THEN
+ IF NEW.publication_identity <> 'personal' AND NOT public.can_manage_content() THEN RAISE EXCEPTION 'Only administrators can publish officially'; END IF;
+ NEW.created_by := auth.uid();
+ELSE
+ IF NEW.publication_identity IS DISTINCT FROM OLD.publication_identity AND NOT public.can_manage_content() THEN RAISE EXCEPTION 'Only administrators can change publication identity'; END IF;
+ NEW.created_by := OLD.created_by;
+END IF;
+RETURN NEW; END $$;
+REVOKE EXECUTE ON FUNCTION public.guard_content_identity() FROM public,anon,authenticated;
+CREATE TRIGGER guard_post_identity BEFORE INSERT OR UPDATE ON public.posts FOR EACH ROW EXECUTE FUNCTION public.guard_content_identity();
+CREATE TRIGGER guard_event_identity BEFORE INSERT OR UPDATE ON public.events FOR EACH ROW EXECUTE FUNCTION public.guard_content_identity();
+CREATE TRIGGER guard_listing_identity BEFORE INSERT OR UPDATE ON public.marketplace_listings FOR EACH ROW EXECUTE FUNCTION public.guard_content_identity();
+ALTER POLICY "Users can create posts" ON public.posts TO authenticated WITH CHECK (user_id=(select auth.uid()) OR (select public.can_manage_content()));
+ALTER POLICY "Users can create events" ON public.events TO authenticated WITH CHECK (organizer_id=(select auth.uid()) OR (select public.can_manage_content()));
+ALTER POLICY "Users can create own listings" ON public.marketplace_listings TO authenticated WITH CHECK (user_id=(select auth.uid()) OR (select public.can_manage_content()));
+CREATE TABLE public.marketplace_shops(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.profiles(id),name text NOT NULL,description text, image_url text,publication_identity text NOT NULL DEFAULT 'personal',created_by uuid,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),UNIQUE(user_id,publication_identity));
+GRANT SELECT ON public.marketplace_shops TO anon; GRANT SELECT,INSERT,UPDATE,DELETE ON public.marketplace_shops TO authenticated; GRANT ALL ON public.marketplace_shops TO service_role;
+ALTER TABLE public.marketplace_shops ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public shops" ON public.marketplace_shops FOR SELECT TO anon,authenticated USING(true);
+CREATE POLICY "Owners and admins create shops" ON public.marketplace_shops FOR INSERT TO authenticated WITH CHECK(user_id=(select auth.uid()) OR (select public.can_manage_content()));
+CREATE POLICY "Owners and admins update shops" ON public.marketplace_shops FOR UPDATE TO authenticated USING(user_id=(select auth.uid()) OR (select public.can_manage_content())) WITH CHECK(user_id=(select auth.uid()) OR (select public.can_manage_content()));
+CREATE POLICY "Owners and admins delete shops" ON public.marketplace_shops FOR DELETE TO authenticated USING(user_id=(select auth.uid()) OR (select public.can_manage_content()));
+CREATE POLICY "Super admin full access" ON public.marketplace_shops FOR ALL TO authenticated USING((select public.is_super_admin())) WITH CHECK((select public.is_super_admin()));
+CREATE TRIGGER guard_shop_identity BEFORE INSERT OR UPDATE ON public.marketplace_shops FOR EACH ROW EXECUTE FUNCTION public.guard_content_identity();
+CREATE TRIGGER shop_updated BEFORE UPDATE ON public.marketplace_shops FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+CREATE INDEX shops_user_idx ON public.marketplace_shops(user_id);
+CREATE OR REPLACE FUNCTION public.community_role(_community uuid) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT CASE WHEN public.can_manage_content() THEN 'admin' WHEN EXISTS(SELECT 1 FROM public.communities WHERE id=_community AND creator_id=auth.uid()) THEN 'admin' ELSE (SELECT role FROM public.community_members WHERE community_id=_community AND user_id=auth.uid()) END $$;
+CREATE OR REPLACE FUNCTION public.trg_community_post() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF NEW.community_id IS NOT NULL THEN IF NOT public.can_manage_content() AND NOT EXISTS(SELECT 1 FROM public.community_members WHERE community_id=NEW.community_id AND user_id=NEW.user_id) AND NOT EXISTS(SELECT 1 FROM public.communities WHERE id=NEW.community_id AND creator_id=NEW.user_id) THEN RAISE EXCEPTION 'Only members can post in this community'; END IF; UPDATE public.communities SET last_activity_at=now() WHERE id=NEW.community_id; END IF; RETURN NEW; END $$;
+ALTER POLICY "Members viewable by community members" ON public.community_members TO authenticated USING(user_id=(select auth.uid()) OR community_id IN (select public.user_community_ids()) OR (select public.can_manage_content()));
+CREATE OR REPLACE FUNCTION public.log_staff_action() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE _uid uuid:=auth.uid(); _role text; _row jsonb:=to_jsonb(COALESCE(NEW,OLD)); _details jsonb; BEGIN IF _uid IS NULL THEN RETURN NULL; END IF; _role:=CASE WHEN public.is_super_admin() THEN 'super_admin' WHEN public.has_role(_uid,'admin') THEN 'admin' WHEN public.has_role(_uid,'moderator') THEN 'moderator' ELSE NULL END; IF _role IS NULL AND COALESCE(TG_ARGV[1],'false')<>'true' THEN RETURN NULL; END IF; IF TG_OP='UPDATE' THEN SELECT jsonb_object_agg(n.key,jsonb_build_object('from',to_jsonb(OLD)->n.key,'to',n.value)) INTO _details FROM jsonb_each(to_jsonb(NEW)) n WHERE n.key NOT IN('updated_at','email','phone') AND n.value IS DISTINCT FROM to_jsonb(OLD)->n.key; IF _details IS NULL THEN RETURN NULL; END IF; ELSE _details:=_row-'email'-'phone'; END IF; INSERT INTO public.admin_audit_log(actor_id,actor_role,action,target_table,target_id,details) VALUES(_uid,COALESCE(_role,'user'),lower(TG_OP),TG_TABLE_NAME,_row->>'id',_details); RETURN NULL; END $$;
+CREATE TRIGGER audit_post_creation AFTER INSERT ON public.posts FOR EACH ROW EXECUTE FUNCTION public.log_staff_action('user_id');
+CREATE TRIGGER audit_event_creation AFTER INSERT ON public.events FOR EACH ROW EXECUTE FUNCTION public.log_staff_action('organizer_id');
+CREATE TRIGGER audit_listing_creation AFTER INSERT ON public.marketplace_listings FOR EACH ROW EXECUTE FUNCTION public.log_staff_action('user_id');
+CREATE TRIGGER audit_community_creation AFTER INSERT ON public.communities FOR EACH ROW EXECUTE FUNCTION public.log_staff_action('creator_id');
+CREATE TRIGGER audit_shops AFTER INSERT OR UPDATE OR DELETE ON public.marketplace_shops FOR EACH ROW EXECUTE FUNCTION public.log_staff_action('user_id');

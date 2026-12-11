@@ -1,3 +1,5 @@
+import { useStaffPermissions } from '@/hooks/useStaffPermissions';
+import { useConnectedT } from '@/i18n/connected';
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -54,6 +56,7 @@ interface Post {
   shares: number;
   media_urls?: string[] | null;
   user_id?: string;
+  publication_identity?: string;
   external_source_url?: string | null;
   external_source_platform?: string | null;
 }
@@ -65,6 +68,8 @@ interface PostCardProps {
 
 const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
   const navigate = useNavigate();
+  const { isAdmin } = useStaffPermissions();
+  const tr = useConnectedT();
   const authorId = post.author.id || post.user_id;
   const goToProfile = () => {
     if (!authorId) return;
@@ -267,15 +272,15 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
       <div className="p-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center">
-            <button onClick={goToProfile} className="shrink-0" aria-label={`Voir le profil de ${post.author.name}`}>
+            <button onClick={goToProfile} className="shrink-0" aria-label={`Voir le profil de ${post.publication_identity === 'yat' ? tr('yatIdentity') : post.publication_identity === 'admin' ? tr('adminIdentity') : post.author.name}`}>
               <Avatar className="h-10 w-10 cursor-pointer hover:ring-2 hover:ring-primary/40 transition">
-                <AvatarImage src={post.author.avatar} alt={post.author.name} />
+                <AvatarImage src={post.author.avatar} alt={post.publication_identity === 'yat' ? tr('yatIdentity') : post.publication_identity === 'admin' ? tr('adminIdentity') : post.author.name} />
                 <AvatarFallback>{post.author.name.charAt(0)}</AvatarFallback>
               </Avatar>
             </button>
             <div className="ml-3">
               <button onClick={goToProfile} className="font-semibold text-[15px] hover:underline text-left">
-                {post.author.name}
+                {post.publication_identity === 'yat' ? tr('yatIdentity') : post.publication_identity === 'admin' ? tr('adminIdentity') : post.author.name}
               </button>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1" title={format(postDate, 'PPpp')}>
@@ -303,12 +308,12 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {currentUserId && currentUserId === (post.user_id || post.author.id) && (
+              {currentUserId && (currentUserId === (post.user_id || post.author.id) || isAdmin) && (
                 <DropdownMenuItem onClick={() => setEditOpen(true)}><Edit3 className="h-4 w-4 mr-2" />Modifier</DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={copyLink}><Copy className="h-4 w-4 mr-2" />Copier le lien</DropdownMenuItem>
               <DropdownMenuItem onClick={reportPost}><Flag className="h-4 w-4 mr-2" />Signaler</DropdownMenuItem>
-              {currentUserId && currentUserId === (post.user_id || post.author.id) && (
+              {currentUserId && (currentUserId === (post.user_id || post.author.id) || isAdmin) && (
                 <DropdownMenuItem onClick={deletePost} className="text-destructive"><Trash2 className="h-4 w-4 mr-2" />Supprimer</DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -318,7 +323,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
             onOpenChange={setEditOpen}
             editPost={{ id: post.id, content: rawText, media_urls: post.media_urls || undefined }}
             onPostCreated={() => { setEditOpen(false); onUpdate?.(); }}
-            userName={post.author.name}
+            userName={post.publication_identity === 'yat' ? tr('yatIdentity') : post.publication_identity === 'admin' ? tr('adminIdentity') : post.author.name}
             userAvatar={post.author.avatar}
           />
 

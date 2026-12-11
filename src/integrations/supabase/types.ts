@@ -991,6 +991,7 @@ export type Database = {
           category_id: string | null
           community_id: string | null
           created_at: string
+          created_by: string | null
           description: string | null
           end_date: string
           id: string
@@ -1000,6 +1001,7 @@ export type Database = {
           location: string | null
           longitude: number | null
           organizer_id: string
+          publication_identity: string
           start_date: string
           status: string
           subcategory_id: string | null
@@ -1013,6 +1015,7 @@ export type Database = {
           category_id?: string | null
           community_id?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           end_date: string
           id?: string
@@ -1022,6 +1025,7 @@ export type Database = {
           location?: string | null
           longitude?: number | null
           organizer_id: string
+          publication_identity?: string
           start_date: string
           status?: string
           subcategory_id?: string | null
@@ -1034,6 +1038,7 @@ export type Database = {
           category_id?: string | null
           community_id?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           end_date?: string
           id?: string
@@ -1043,6 +1048,7 @@ export type Database = {
           location?: string | null
           longitude?: number | null
           organizer_id?: string
+          publication_identity?: string
           start_date?: string
           status?: string
           subcategory_id?: string | null
@@ -1283,6 +1289,7 @@ export type Database = {
           category: string
           condition: string | null
           created_at: string
+          created_by: string | null
           currency: string
           description: string | null
           id: string
@@ -1291,6 +1298,7 @@ export type Database = {
           media_urls: string[] | null
           original_price: number | null
           price: number
+          publication_identity: string
           status: string
           stock_status: string
           title: string
@@ -1304,6 +1312,7 @@ export type Database = {
           category?: string
           condition?: string | null
           created_at?: string
+          created_by?: string | null
           currency?: string
           description?: string | null
           id?: string
@@ -1312,6 +1321,7 @@ export type Database = {
           media_urls?: string[] | null
           original_price?: number | null
           price?: number
+          publication_identity?: string
           status?: string
           stock_status?: string
           title: string
@@ -1324,6 +1334,7 @@ export type Database = {
           category?: string
           condition?: string | null
           created_at?: string
+          created_by?: string | null
           currency?: string
           description?: string | null
           id?: string
@@ -1332,6 +1343,7 @@ export type Database = {
           media_urls?: string[] | null
           original_price?: number | null
           price?: number
+          publication_identity?: string
           status?: string
           stock_status?: string
           title?: string
@@ -1341,6 +1353,58 @@ export type Database = {
           views_count?: number
         }
         Relationships: []
+      }
+      marketplace_shops: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          image_url: string | null
+          name: string
+          publication_identity: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          name: string
+          publication_identity?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          name?: string
+          publication_identity?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_shops_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_shops_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       media_comment_likes: {
         Row: {
@@ -2106,6 +2170,7 @@ export type Database = {
           content: string
           course_id: string | null
           created_at: string
+          created_by: string | null
           event_id: string | null
           external_source_platform: string | null
           external_source_url: string | null
@@ -2115,6 +2180,7 @@ export type Database = {
           likes_count: number | null
           linked_profile_id: string | null
           media_urls: string[] | null
+          publication_identity: string
           scheduled_for: string | null
           share_token: string | null
           shares_count: number
@@ -2131,6 +2197,7 @@ export type Database = {
           content: string
           course_id?: string | null
           created_at?: string
+          created_by?: string | null
           event_id?: string | null
           external_source_platform?: string | null
           external_source_url?: string | null
@@ -2140,6 +2207,7 @@ export type Database = {
           likes_count?: number | null
           linked_profile_id?: string | null
           media_urls?: string[] | null
+          publication_identity?: string
           scheduled_for?: string | null
           share_token?: string | null
           shares_count?: number
@@ -2155,6 +2223,7 @@ export type Database = {
           content?: string
           course_id?: string | null
           created_at?: string
+          created_by?: string | null
           event_id?: string | null
           external_source_platform?: string | null
           external_source_url?: string | null
@@ -2164,6 +2233,7 @@ export type Database = {
           likes_count?: number | null
           linked_profile_id?: string | null
           media_urls?: string[] | null
+          publication_identity?: string
           scheduled_for?: string | null
           share_token?: string | null
           shares_count?: number
@@ -3710,6 +3780,7 @@ export type Database = {
     }
     Functions: {
       actor_name: { Args: { _id: string }; Returns: string }
+      can_manage_content: { Args: Record<PropertyKey, never>; Returns: boolean }
       community_role: { Args: { _community: string }; Returns: string }
       community_visible: { Args: { _community: string }; Returns: boolean }
       create_conversation_with_participant: {

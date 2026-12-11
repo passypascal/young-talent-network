@@ -19,7 +19,7 @@ import {
 import { useLanguage } from '@/i18n/LanguageContext';
 
 interface Post {
-  id: string; content: string; created_at: string; likes_count: number; comments_count: number; user_id: string;
+  publication_identity?: string; id: string; content: string; created_at: string; likes_count: number; comments_count: number; user_id: string;
   profiles: { name: string; avatar_url: string | null; };
 }
 
@@ -177,7 +177,7 @@ const FeedPage: React.FC = () => {
                   </Card>
                 ) : (
                   posts.map(post => (
-                    <PostCard key={post.id} post={{ id: post.id, author: { name: post.profiles.name, avatar: post.profiles.avatar_url || '/placeholder.svg' }, content: post.content, timestamp: post.created_at, likes: post.likes_count, comments: post.comments_count, shares: 0 }} onUpdate={fetchPosts} />
+                    <PostCard key={post.id} post={{ id: post.id, publication_identity: post.publication_identity, user_id: post.user_id, author: { name: post.profiles.name, avatar: post.profiles.avatar_url || '/placeholder.svg' }, content: post.content, timestamp: post.created_at, likes: post.likes_count, comments: post.comments_count, shares: 0 }} onUpdate={fetchPosts} />
                   ))
                 )}
               </div>

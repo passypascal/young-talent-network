@@ -12,6 +12,7 @@ import FeedLevelBar from './FeedLevelBar';
 import AdBanner from './AdBanner';
 
   interface Post {
+    publication_identity?: string;
     id: string;
     content: string;
     created_at: string;
@@ -115,6 +116,7 @@ const Feed: React.FC = () => {
               key={post.id}
               post={{
                 id: post.id,
+                publication_identity: post.publication_identity,
                 author: {
                   name: post.profiles.name,
                   avatar: post.profiles.avatar_url || '/placeholder.svg',

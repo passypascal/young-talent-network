@@ -1,3 +1,7 @@
+import ContentIdentitySelector from '@/components/admin/ContentIdentitySelector';
+import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
+import { useStaffPermissions } from '@/hooks/useStaffPermissions';
+import { useConnectedT } from '@/i18n/connected';
 import React, { useState, useEffect, useRef } from 'react';
 import { Calendar, MapPin, Clock, Users, Filter, Search, Plus, ChevronDown, Map, Eye } from 'lucide-react';
 import mapboxgl from 'mapbox-gl';
@@ -35,6 +39,7 @@ const thematicCategories = [
 ];
 
 interface EventItem {
+  publication_identity?: string;
   id: string;
   title: string;
   description: string | null;
@@ -52,6 +57,9 @@ interface EventItem {
 
 const Events: React.FC = () => {
   const navigate = useNavigate();
+  const tr = useConnectedT();
+  const { isAdmin } = useStaffPermissions();
+  const [identity, setIdentity] = useState<ContentIdentity>({ identity: 'personal', ownerId: null });
   const { t, language } = useLanguage();
   const { categories } = useYatCategories();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -78,6 +86,8 @@ const Events: React.FC = () => {
   const [newPrice, setNewPrice] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [extracting, setExtracting] = useState(false);
+
+  useEffect(() => { if (searchParams.get('compose') === '1') { const draft = sessionStorage.getItem('yat-companion-event'); if (draft) { setNewDescription(draft); setCreateOpen(true); sessionStorage.removeItem('yat-companion-event'); } } }, [searchParams]);
 
   const toLocalInput = (iso: string | null) => {
     if (!iso) return '';
@@ -169,6 +179,8 @@ const Events: React.FC = () => {
     if (!userId) { toast.error(t('events.loginRequired')); return; }
     if (!newTitle || !newStartDate || !newEndDate) { toast.error(t('events.fillRequired')); return; }
 
+    if (!window.confirm(tr('confirmPublishContent'))) return;
+    const ownerId = resolveContentOwner(userId, identity, isAdmin);
     const extras = [
       newPrice ? `💰 ${newPrice}` : null,
       sourceUrl ? `🔗 ${sourceUrl}` : null,
@@ -182,7 +194,8 @@ const Events: React.FC = () => {
       longitude: newLocation?.longitude ?? null,
       start_date: newStartDate, end_date: newEndDate,
       capacity: newCapacity ? parseInt(newCapacity) : null,
-      is_virtual: newIsVirtual, organizer_id: userId,
+      is_virtual: newIsVirtual, organizer_id: ownerId,
+      publication_identity: identity.identity,
       category_id: newCategoryId,
       image_url: newImageUrl || null,
     });
@@ -225,6 +238,7 @@ const Events: React.FC = () => {
               <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader><DialogTitle>{t('events.createEvent')}</DialogTitle></DialogHeader>
                 <div className="space-y-3">
+                  <ContentIdentitySelector value={identity} onChange={setIdentity} />
                   <div className="rounded-lg border border-dashed border-primary/40 bg-primary/5 p-2 space-y-2">
                     <label className="text-xs font-medium text-foreground">🔗 Import from URL</label>
                     <div className="flex gap-2">
@@ -351,6 +365,7 @@ interface EventGridProps {
 }
 
 const EventGrid: React.FC<EventGridProps> = ({ events, loading, onJoin, formatDate, t }) => {
+  const tr = useConnectedT();
   if (loading) return <div className="text-center py-12 text-muted-foreground text-sm">{t('common.loading')}</div>;
   if (events.length === 0) return (
     <div className="text-center py-12 text-muted-foreground">
@@ -372,6 +387,7 @@ const EventGrid: React.FC<EventGridProps> = ({ events, loading, onJoin, formatDa
           </div>
           <div className="p-3">
             <h3 className="font-semibold text-sm text-foreground line-clamp-1">{event.title}</h3>
+            {event.publication_identity !== 'personal' && event.publication_identity && <Badge variant="secondary">{event.publication_identity === 'yat' ? tr('yatIdentity') : tr('adminIdentity')}</Badge>}
             <div className="space-y-1 mt-2">
               <div className="flex items-center text-xs text-muted-foreground">
                 <Clock className="h-3 w-3 mr-1 shrink-0" />

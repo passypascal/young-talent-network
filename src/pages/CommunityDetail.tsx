@@ -1,3 +1,5 @@
+import ContentIdentitySelector from '@/components/admin/ContentIdentitySelector';
+import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,10 +30,11 @@ const CommunityDetail: React.FC = () => {
   const qc = useQueryClient();
   const [userId, setUserId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [identity, setIdentity] = useState<ContentIdentity>({ identity: 'personal', ownerId: null });
   const [linkEvent, setLinkEvent] = useState(NONE);
   const [confirm, setConfirm] = useState<null | { kind: 'publish' } | { kind: 'join' } | { kind: 'remove'; memberId: string }>(null);
   const [editOpen, setEditOpen] = useState(false);
-  const [edit, setEdit] = useState({ description: '', rules: '', topics: '', language: '', country: '' });
+  const [edit, setEdit] = useState({ name: '', image_url: '', description: '', rules: '', topics: '', language: '', country: '' });
 
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null)); }, []);
 
@@ -55,7 +58,9 @@ const CommunityDetail: React.FC = () => {
   const me = membersQ.data?.find(m => m.user_id === userId);
   const isCreator = !!c && c.creator_id === userId;
   const isMember = isCreator || !!me;
-  const myRole = isCreator ? 'admin' : me?.role;
+  const roleQ = useQuery({ queryKey: ['community-role', id, userId], enabled: !!userId, queryFn: async () => { const { data, error } = await supabase.rpc('community_role', { _community: id }); if (error) throw error; return data; } });
+  const myRole = roleQ.data;
+  const canPublish = isMember || myRole === 'admin';
   const canManage = myRole === 'admin' || myRole === 'moderator';
 
   const postsQ = useQuery({
@@ -84,24 +89,24 @@ const CommunityDetail: React.FC = () => {
   const myEventsQ = useQuery({
     queryKey: ['my-events-for-link', userId],
     enabled: !!userId,
-    queryFn: async () => (await supabase.from('events').select('id,title').eq('organizer_id', userId!).order('start_date', { ascending: false }).limit(20)).data ?? [],
+    queryFn: async () => (await supabase.from('events').select('id,title').eq('organizer_id', userId || '').order('start_date', { ascending: false }).limit(20)).data ?? [],
   });
 
   const refresh = () => ['community', 'community-members', 'community-posts', 'community-memberships', 'communities'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
 
   const joinM = useMutation({
-    mutationFn: async () => { const { error } = await supabase.from('community_members').insert({ community_id: id, user_id: userId! }); if (error) throw error; },
+    mutationFn: async () => { const { error } = await supabase.from('community_members').insert({ community_id: id, user_id: userId || '' }); if (error) throw error; },
     onSuccess: () => { toast.success(t2('joinedNext')); refresh(); }, onError: () => toast.error(tr('error')),
   });
   const leaveM = useMutation({
-    mutationFn: async () => { const { error } = await supabase.from('community_members').delete().eq('community_id', id).eq('user_id', userId!); if (error) throw error; },
+    mutationFn: async () => { const { error } = await supabase.from('community_members').delete().eq('community_id', id).eq('user_id', userId || ''); if (error) throw error; },
     onSuccess: () => { toast.success(tr('left')); refresh(); }, onError: () => toast.error(tr('error')),
   });
   const publishM = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from('posts').insert({ user_id: userId!, content: draft.trim(), community_id: id, event_id: linkEvent === NONE ? null : linkEvent });
+      const { error } = await supabase.from('posts').insert({ user_id: resolveContentOwner(userId || '', identity, myRole === 'admin'), publication_identity: identity.identity, content: draft.trim(), community_id: id, event_id: linkEvent === NONE ? null : linkEvent });
       if (error) throw error;
-      if (linkEvent !== NONE) await supabase.from('events').update({ community_id: id }).eq('id', linkEvent).eq('organizer_id', userId!);
+      if (linkEvent !== NONE) await supabase.from('events').update({ community_id: id }).eq('id', linkEvent).eq('organizer_id', userId || '');
     },
     onSuccess: () => { setDraft(''); setLinkEvent(NONE); toast.success(t2('published'), { description: t2('nextStep') }); refresh(); qc.invalidateQueries({ queryKey: ['community-linked'] }); },
     onError: () => toast.error(tr('error')),
@@ -117,7 +122,7 @@ const CommunityDetail: React.FC = () => {
   const saveM = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from('communities').update({
-        description: edit.description || null, rules: edit.rules || null, language: edit.language || null, country: edit.country || null,
+        name: edit.name.trim(), image_url: edit.image_url || null, description: edit.description || null, rules: edit.rules || null, language: edit.language || null, country: edit.country || null,
         topics: edit.topics.split(',').map(s => s.trim()).filter(Boolean).slice(0, 10),
       }).eq('id', id);
       if (error) throw error;
@@ -160,7 +165,7 @@ const CommunityDetail: React.FC = () => {
                 <p className="text-sm text-muted-foreground flex items-center gap-1"><Users className="h-4 w-4" aria-hidden />{c.members_count ?? 0} {tr('members')}{c.language ? ` · ${c.language}` : ''}{c.country ? ` · ${c.country}` : ''}</p>
               </div>
               <div className="flex gap-2">
-                {myRole === 'admin' && <Button variant="outline" onClick={() => { setEdit({ description: c.description ?? '', rules: c.rules ?? '', topics: (c.topics ?? []).join(', '), language: c.language ?? '', country: c.country ?? '' }); setEditOpen(true); }}><Settings className="h-4 w-4 mr-1" />{t2('edit')}</Button>}
+                {myRole === 'admin' && <Button variant="outline" onClick={() => { setEdit({ name: c.name, image_url: c.image_url ?? '', description: c.description ?? '', rules: c.rules ?? '', topics: (c.topics ?? []).join(', '), language: c.language ?? '', country: c.country ?? '' }); setEditOpen(true); }}><Settings className="h-4 w-4 mr-1" />{t2('edit')}</Button>}
                 {!userId ? <Button asChild><Link to="/auth">{tr('join')}</Link></Button>
                   : isCreator ? null
                   : isMember ? <Button variant="outline" disabled={leaveM.isPending} onClick={() => leaveM.mutate()}>{tr('leave')}</Button>
@@ -180,8 +185,9 @@ const CommunityDetail: React.FC = () => {
           </TabsList>
 
           <TabsContent value="posts" className="space-y-4">
-            {isMember ? (
+            {canPublish ? (
               <Card><CardContent className="p-4 space-y-3">
+                <ContentIdentitySelector value={identity} onChange={setIdentity} />
                 <Label htmlFor="cp" className="sr-only">{t2('writePost')}</Label>
                 <Textarea id="cp" maxLength={2000} placeholder={t2('writePost')} value={draft} onChange={e => setDraft(e.target.value)} />
                 <div className="flex flex-wrap items-center gap-2 justify-between">
@@ -190,7 +196,7 @@ const CommunityDetail: React.FC = () => {
                       <SelectTrigger className="w-56" aria-label={t2('event')}><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value={NONE}>— {t2('event')} —</SelectItem>
-                        {myEventsQ.data!.map(e => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}
+                        {(myEventsQ.data ?? []).map(e => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   ) : <span />}
@@ -200,9 +206,9 @@ const CommunityDetail: React.FC = () => {
             ) : <p className="text-sm text-muted-foreground rounded-md border border-dashed border-border p-4">{t2('joinToPost')}</p>}
             {postsQ.isError ? <p className="text-destructive">{tr('error')}</p>
               : (postsQ.data?.length ?? 0) === 0 ? <p className="text-center text-muted-foreground py-8">{t2('noPosts')}</p>
-              : postsQ.data!.map(p => (
+              : (postsQ.data ?? []).map(p => (
                 <PostCard key={p.id} onUpdate={() => qc.invalidateQueries({ queryKey: ['community-posts', id] })} post={{
-                  id: p.id, author: { name: p.profiles?.name ?? '—', avatar: p.profiles?.avatar_url || '/placeholder.svg', id: p.user_id, user_type: p.profiles?.user_type },
+                  id: p.id, publication_identity: p.publication_identity, author: { name: p.profiles?.name ?? '—', avatar: p.profiles?.avatar_url || '/placeholder.svg', id: p.user_id, user_type: p.profiles?.user_type },
                   content: p.content, timestamp: p.created_at, likes: p.likes_count ?? 0, comments: p.comments_count ?? 0, shares: 0, media_urls: p.media_urls, user_id: p.user_id,
                 }} />
               ))}
@@ -220,7 +226,7 @@ const CommunityDetail: React.FC = () => {
           </TabsContent>
 
           <TabsContent value="members">
-            {!userId || !isMember ? <p className="text-sm text-muted-foreground">{t2('joinToPost')}</p> : (
+            {!userId || !canPublish ? <p className="text-sm text-muted-foreground">{t2('joinToPost')}</p> : (
               <ul className="divide-y divide-border rounded-md border border-border">
                 {(membersQ.data ?? []).map(m => {
                   const role = m.user_id === c.creator_id ? 'admin' : m.role ?? 'member';
@@ -252,6 +258,8 @@ const CommunityDetail: React.FC = () => {
         <DialogContent>
           <DialogHeader><DialogTitle>{t2('edit')}</DialogTitle></DialogHeader>
           <div className="space-y-3">
+            <div><Label htmlFor="e-name">{tr('name')}</Label><Input id="e-name" value={edit.name} maxLength={120} onChange={e => setEdit(s => ({ ...s, name: e.target.value }))} /></div>
+            <div><Label htmlFor="e-image">Image URL</Label><Input id="e-image" value={edit.image_url} onChange={e => setEdit(s => ({ ...s, image_url: e.target.value }))} /></div>
             <div><Label htmlFor="e-d">{tr('description')}</Label><Textarea id="e-d" maxLength={1000} value={edit.description} onChange={e => setEdit(s => ({ ...s, description: e.target.value }))} /></div>
             <div><Label htmlFor="e-r">{t2('rules')}</Label><Textarea id="e-r" maxLength={2000} value={edit.rules} onChange={e => setEdit(s => ({ ...s, rules: e.target.value }))} /></div>
             <div><Label htmlFor="e-t">{t2('topics')}</Label><Input id="e-t" placeholder={t2('topicsHint')} value={edit.topics} onChange={e => setEdit(s => ({ ...s, topics: e.target.value }))} /></div>

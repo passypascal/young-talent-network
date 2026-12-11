@@ -1,3 +1,4 @@
+import MemberShop from '@/components/admin/MemberShop';
 
 import { getProfileContacts } from '@/lib/profileContact';
 import React, { useEffect, useState } from 'react';
@@ -219,6 +220,7 @@ const OrganizationHub: React.FC = () => {
           <ArrowLeft className="h-4 w-4" /> Retour
         </Button>
 
+        <MemberShop userId={org.user_id} />
         {/* Org Header */}
         <Card className="overflow-hidden">
           <div className="h-36 bg-gradient-to-r from-primary/30 via-secondary/20 to-accent/30" />

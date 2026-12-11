@@ -1,3 +1,4 @@
+import MemberShop from '@/components/admin/MemberShop';
 import React, { useState, useEffect } from 'react';
 import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -166,6 +167,7 @@ const TalentPublicProfile: React.FC = () => {
           <ArrowLeft className="h-4 w-4" /> Retour
         </Button>
 
+        {id && <MemberShop userId={id} />}
         {/* CV Header - inspired by sports profile template */}
         <div className="bg-card border border-border rounded-xl overflow-hidden mb-6 print:shadow-none">
           {/* Cover & Name */}

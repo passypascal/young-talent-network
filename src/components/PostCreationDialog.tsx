@@ -1,3 +1,7 @@
+import ContentIdentitySelector from '@/components/admin/ContentIdentitySelector';
+import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
+import { useStaffPermissions } from '@/hooks/useStaffPermissions';
+import { useConnectedT } from '@/i18n/connected';
 import React, { useState, useRef, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Button } from './ui/button';
@@ -22,6 +26,7 @@ interface ExistingPost {
 }
 
 interface PostCreationDialogProps {
+  initialContent?: string;
   trigger?: React.ReactNode;
   onPostCreated?: () => void;
   userAvatar?: string;
@@ -45,14 +50,17 @@ interface MediaItem {
   offsetY: number; // 0-100
 }
 
-export const PostCreationDialog = ({ trigger, onPostCreated, userAvatar, userName, editPost, open: openProp, onOpenChange }: PostCreationDialogProps) => {
+export const PostCreationDialog = ({ initialContent, trigger, onPostCreated, userAvatar, userName, editPost, open: openProp, onOpenChange }: PostCreationDialogProps) => {
   const { t } = useLanguage();
+  const tr = useConnectedT();
+  const { isAdmin } = useStaffPermissions();
+  const [identity, setIdentity] = useState<ContentIdentity>({ identity: 'personal', ownerId: null });
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = (o: boolean) => { if (onOpenChange) onOpenChange(o); else setOpenState(o); };
   const isEditing = !!editPost;
   const [tab, setTab] = useState<TabType>('post');
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState(initialContent ?? '');
   const [location, setLocation] = useState<LocationValue | null>(null);
   const [showLocation, setShowLocation] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -372,6 +380,8 @@ export const PostCreationDialog = ({ trigger, onPostCreated, userAvatar, userNam
         toast({ title: t('post.loginRequired') || 'Please log in', variant: 'destructive' });
         return;
       }
+      const ownerId = resolveContentOwner(user.id, identity, isAdmin);
+      if (!isEditing && !window.confirm(tr('confirmPublishContent'))) return;
       const shareToken = visibility === 'link' ? Math.random().toString(36).slice(2, 12) : null;
 
       if (tab === 'post') {
@@ -393,7 +403,8 @@ export const PostCreationDialog = ({ trigger, onPostCreated, userAvatar, userNam
         } else {
           const { error } = await supabase.from('posts').insert({
             content: finalContent.trim() || ' ',
-            user_id: user.id,
+            user_id: ownerId,
+            publication_identity: identity.identity,
             media_urls: mediaUrls.length ? mediaUrls : null,
             visibility,
             share_token: shareToken,
@@ -495,6 +506,7 @@ export const PostCreationDialog = ({ trigger, onPostCreated, userAvatar, userNam
         </DialogHeader>
 
 
+        {!isEditing && tab === 'post' && <ContentIdentitySelector value={identity} onChange={setIdentity} />}
         {showDrafts && (
           <div className="border rounded-lg p-2 space-y-1 max-h-48 overflow-y-auto">
             {drafts.map(d => (

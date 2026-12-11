@@ -205,7 +205,7 @@ const AdminPanel: React.FC = () => {
       if (roles && roles.length > 0) {
         const hasAdmin = roles.some(r => r.role === 'admin');
         setIsSuperAdmin(roles.some(r => (r.role as string) === 'super_admin'));
-        setCurrentUserRole(hasAdmin ? 'admin' : roles[0].role);
+        setCurrentUserRole(hasAdmin || roles.some(r => r.role === 'super_admin') ? 'admin' : roles[0].role);
       } else {
         setCurrentUserRole('user');
       }
@@ -306,7 +306,7 @@ const AdminPanel: React.FC = () => {
 
   if (loading) return <div className="p-8 text-center text-muted-foreground">{t('common.loading') || 'Loading...'}</div>;
 
-  if (currentUserRole !== 'admin' && currentUserRole !== 'moderator') {
+  if (!isAdmin && currentUserRole !== 'moderator') {
     return (
       <div className="p-8 text-center">
         <Shield className="h-16 w-16 text-muted-foreground mx-auto mb-4" />

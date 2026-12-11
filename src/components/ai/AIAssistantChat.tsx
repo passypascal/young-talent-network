@@ -1,245 +1,108 @@
-import { useState, useRef, useEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { MessageCircle, X, Send, Loader2, Sparkles, Briefcase, UserPlus, Edit3, TrendingUp, Calendar, Languages, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
-import ReactMarkdown from "react-markdown";
-
-interface Message {
-  role: "user" | "assistant";
-  content: string;
-}
-
-type Mode = 'chat' | 'compose-post' | 'compose-message' | 'profile-tips' | 'translate' | 'admin';
-
-const QUICK_ACTIONS: { icon: any; label: string; prompt: string; mode: Mode }[] = [
-  { icon: Briefcase, label: "Trouver des opportunités", prompt: "Quelles sont les meilleures opportunités (emplois, événements, formations, bourses, sponsorships) qui matchent mon profil ? Donne le score de compatibilité.", mode: 'chat' },
-  { icon: UserPlus, label: "Suggestions de réseau", prompt: "Recommande-moi des talents, organisations, agents, mentors, sponsors et recruteurs à contacter avec un score de compatibilité (%).", mode: 'chat' },
-  { icon: TrendingUp, label: "Améliorer mon YAT Score", prompt: "Analyse mon profil et donne-moi un plan d'action pour augmenter mon YAT Score et ma visibilité.", mode: 'profile-tips' },
-  { icon: Edit3, label: "Rédiger un post", prompt: "Aide-moi à rédiger un post engageant. Voici l'idée : ", mode: 'compose-post' },
-  { icon: MessageCircle, label: "Message networking", prompt: "Rédige-moi un message professionnel d'approche pour : ", mode: 'compose-message' },
-  { icon: Calendar, label: "Événements à venir", prompt: "Quels événements correspondent à mon talent et ma localisation ?", mode: 'chat' },
-  { icon: Search, label: "Découvrir des talents", prompt: "Recommande-moi les talents les plus prometteurs à suivre ou à recruter selon mon profil et mes objectifs.", mode: 'chat' },
-  { icon: Languages, label: "Traduire un texte", prompt: "Traduis ce texte (précise la langue cible : EN, FR, RU, ES, AR, PT, ZH) : ", mode: 'translate' },
-];
-
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Send, X, Loader2, Search, UserRound, Navigation, FilePlus, ShoppingBag, Calendar, RotateCcw, Check, Sparkles } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { PostCreationDialog } from '@/components/PostCreationDialog';
+import { supabase } from '@/integrations/supabase/client';
+import { useLanguage } from '@/i18n/LanguageContext';
+import { useConnectedT } from '@/i18n/connected';
+import { toast } from 'sonner';
+import { allowedCompanionPaths, companionProposalSchema, validateProfileProposal } from '../../../supabase/functions/_shared/companionActions';
+import avatar from '@/assets/yat-assistant.asset.json';
+import type { CompanionProposal } from '../../../supabase/functions/_shared/companionActions';
+type Proposal = CompanionProposal;
+type Message = { role: 'user' | 'assistant'; content: string; proposal?: Proposal; done?: boolean };
 export const AIAssistantChat = ({ fullPage = false }: { fullPage?: boolean }) => {
-  const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<Mode>('chat');
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const { toast } = useToast();
-  const location = useLocation();
-  const hideFloating = !fullPage && location.pathname.startsWith('/messages');
-
-  useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  const sendMessage = async (overrideText?: string, overrideMode?: Mode) => {
-    const text = (overrideText ?? input).trim();
-    if (!text || loading) return;
-    const useMode = overrideMode ?? mode;
-    const userMsg: Message = { role: "user", content: text };
-    const newMessages = [...messages, userMsg];
-    setMessages(newMessages);
-    setInput("");
-    setLoading(true);
-
-    let assistantContent = "";
-
+  const [open, setOpen] = useState(false); const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState(''); const [loading, setLoading] = useState(false);
+  const [executing, setExecuting] = useState(false); const [failedText, setFailedText] = useState<string | null>(null);
+  const [postDraft, setPostDraft] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null); const inputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate(); const location = useLocation(); const qc = useQueryClient();
+  const { language } = useLanguage(); const t = useConnectedT();
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [messages, loading]);
+  const send = async (text = input, retry = false) => {
+    if (!text.trim() || loading) return;
+    const next = retry ? messages : [...messages, { role: 'user' as const, content: text.trim() }];
+    setMessages(next); setInput(''); setLoading(true); setFailedText(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        toast({ title: "Connectez-vous d'abord", variant: "destructive" });
-        setLoading(false);
-        return;
-      }
-
-      const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-assistant`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        },
-        body: JSON.stringify({ messages: newMessages, mode: useMode }),
-      });
-
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error || "Error");
-      }
-
-      const reader = resp.body?.getReader();
-      if (!reader) throw new Error("No stream");
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let idx: number;
-        while ((idx = buffer.indexOf("\n")) !== -1) {
-          let line = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 1);
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (!line.startsWith("data: ")) continue;
-          const jsonStr = line.slice(6).trim();
-          if (jsonStr === "[DONE]") break;
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const delta = parsed.choices?.[0]?.delta?.content;
-            if (delta) {
-              assistantContent += delta;
-              setMessages(prev => {
-                const last = prev[prev.length - 1];
-                if (last?.role === "assistant") {
-                  return prev.map((m, i) => i === prev.length - 1 ? { ...m, content: assistantContent } : m);
-                }
-                return [...prev, { role: "assistant", content: assistantContent }];
-              });
-            }
-          } catch {}
-        }
-      }
-    } catch (err: any) {
-      toast({ title: "Erreur", description: err.message, variant: "destructive" });
-    } finally {
-      setLoading(false);
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }
+      if (!session) { navigate('/auth'); throw new Error(t('assistantFailed')); }
+      const { data, error } = await supabase.functions.invoke('assistant-companion', { body: {
+        messages: next.slice(-20).map(({ role, content }) => ({ role, content })), language, page: location.pathname,
+      } });
+      if (error) throw error;
+      const proposal = companionProposalSchema.parse(data);
+      setMessages([...next, { role: 'assistant', content: proposal.reply, proposal }]);
+    } catch {
+      setFailedText(text); setInput(text); toast.error(t('assistantFailed'));
+    } finally { setLoading(false); inputRef.current?.focus(); }
   };
-
-  const handleQuickAction = (action: typeof QUICK_ACTIONS[0]) => {
-    setMode(action.mode);
-    if (action.mode === 'compose-post' || action.mode === 'compose-message') {
-      setInput(action.prompt);
-      inputRef.current?.focus();
-    } else {
-      sendMessage(action.prompt, action.mode);
-    }
+  const execute = async (proposal: Proposal, index: number) => {
+    if (executing) return;
+    setExecuting(true);
+    try {
+      if (proposal.action === 'update_profile') {
+        const patch = validateProfileProposal(proposal.patch);
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error('Sign in required');
+        const { data, error } = await supabase.from('profiles').update(patch).eq('id', user.id).select('id').single();
+        if (error || !data) throw error || new Error('Update failed');
+        await qc.invalidateQueries(); toast.success(t('profileUpdated'));
+      } else if (proposal.action === 'navigate') {
+        if (!allowedCompanionPaths.includes(proposal.path)) throw new Error('Invalid page');
+        navigate(proposal.path); if (!fullPage) setOpen(false);
+      } else if (proposal.action === 'search') { navigate(`/discover?q=${encodeURIComponent(proposal.query)}`); if (!fullPage) setOpen(false); }
+      else if (proposal.action === 'compose_post') { setPostDraft(proposal.draft); }
+      else if (proposal.action === 'compose_product' || proposal.action === 'compose_event') {
+        const kind = proposal.action === 'compose_product' ? 'product' : 'event';
+        sessionStorage.setItem(`yat-companion-${kind}`, proposal.draft);
+        navigate(kind === 'product' ? '/marketplace?compose=1' : '/events?compose=1');
+        if (!fullPage) setOpen(false);
+      }
+      setMessages(prev => prev.map((m, i) => i === index ? { ...m, done: true } : m));
+    } catch { toast.error(t('assistantFailed')); } finally { setExecuting(false); }
   };
-
-  const chatContent = (
-    <div className={`flex flex-col ${fullPage ? 'h-[calc(100vh-8rem)]' : 'h-[560px]'}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between p-3 border-b bg-gradient-to-r from-primary/10 to-accent/10">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-primary" />
-          <div>
-            <div className="font-semibold text-sm">YAT AI Assistant</div>
-            <div className="text-[10px] text-muted-foreground">Talent advisor • Networking • Opportunities</div>
-          </div>
+  const quick = [{ key: 'navigateAction', icon: Navigation }, { key: 'profileAction', icon: UserRound }, { key: 'searchAction', icon: Search }, { key: 'postAction', icon: FilePlus }, { key: 'productAction', icon: ShoppingBag }, { key: 'eventAction', icon: Calendar }];
+  const content = <div className={`flex flex-col ${fullPage ? 'h-[min(760px,calc(100dvh-9rem))] min-h-[400px]' : 'h-[min(620px,calc(100dvh-8rem))]'}`}>
+    <header className="flex items-center gap-3 p-3 border-b bg-accent">
+      <img src={avatar.url} alt="" className="h-12 w-12 rounded-full object-cover border border-border motion-safe:transition-transform" />
+      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">YAT AI Assistant</h2><p className="text-xs text-muted-foreground">{t('assistantSubtitle')}</p></div>
+      {!fullPage && <Button size="icon" variant="ghost" aria-label={t('assistantClose')} onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>}
+    </header>
+    <ScrollArea className="flex-1 min-h-0 p-3">
+      {messages.length === 0 && <div className="space-y-4 pb-3"><img src={avatar.url} alt="YAT AI" className="h-24 w-24 object-cover rounded-full mx-auto" /><p className="text-sm text-center font-medium">{t('assistantHello')}</p><div className="grid grid-cols-2 gap-2">{quick.map(q => <Button key={q.key} variant="outline" className="h-auto min-h-12 justify-start whitespace-normal text-start text-xs gap-2" onClick={() => { setInput(t(q.key)); inputRef.current?.focus(); }}><q.icon className="h-4 w-4 shrink-0 text-primary" />{t(q.key)}</Button>)}</div></div>}
+      {messages.map((m, i) => <div key={i} className={`mb-3 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+        <div className={`max-w-[92%] min-w-0 rounded-lg p-3 text-sm break-words ${m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+          <div className="prose prose-sm dark:prose-invert max-w-none [&_a]:text-primary"><ReactMarkdown>{m.content}</ReactMarkdown></div>
+          {m.proposal && m.proposal.action !== 'none' && <div className="mt-3 border-t border-border pt-2 space-y-2">
+            <p className="text-xs font-medium">{t('reviewAction')}</p>
+            {m.proposal.patch.length > 0 && <dl className="text-xs space-y-1">{m.proposal.patch.map(p => <div key={p.field}><dt className="font-semibold">{p.field}</dt><dd className="whitespace-pre-wrap">{p.value}</dd></div>)}</dl>}
+            {m.proposal.draft && <p className="text-xs whitespace-pre-wrap">{m.proposal.draft}</p>}
+            <Button size="sm" disabled={executing || m.done} onClick={() => m.proposal && execute(m.proposal, i)}>
+              {executing ? <Loader2 className="h-4 w-4 me-1 animate-spin" /> : <Check className="h-4 w-4 me-1" />}{m.done ? t('upToDate') : t('confirm')}
+            </Button>
+          </div>}
         </div>
-        {!fullPage && (
-          <Button variant="ghost" size="icon" onClick={() => setOpen(false)} className="h-7 w-7">
-            <X className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
-
-      {/* Messages */}
-      <ScrollArea className="flex-1 p-3">
-        {messages.length === 0 && (
-          <div className="space-y-3">
-            <div className="text-center text-sm py-2 space-y-1">
-              <Sparkles className="h-7 w-7 mx-auto text-primary/50" />
-              <p className="font-medium">Bonjour 👋 Je suis votre coach YAT.</p>
-              <p className="text-xs text-muted-foreground">Opportunités, réseau, profil, posts, messages : choisissez une action.</p>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {QUICK_ACTIONS.map((a, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleQuickAction(a)}
-                  className="flex items-start gap-2 p-2 rounded-lg border bg-card hover:bg-muted/50 text-left transition-colors"
-                >
-                  <a.icon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <span className="text-[11px] font-medium leading-tight">{a.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {messages.map((msg, i) => (
-          <div key={i} className={`mb-3 flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-              {msg.role === 'assistant' ? (
-                <div className="prose prose-sm dark:prose-invert max-w-none [&>p]:mb-1 [&>ul]:mb-1 [&_a]:text-primary">
-                  <ReactMarkdown>{msg.content}</ReactMarkdown>
-                </div>
-              ) : msg.content}
-            </div>
-          </div>
-        ))}
-        {loading && messages[messages.length - 1]?.role !== 'assistant' && (
-          <div className="flex justify-start mb-3">
-            <div className="bg-muted rounded-lg px-3 py-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-            </div>
-          </div>
-        )}
-        <div ref={scrollRef} />
-      </ScrollArea>
-
-      {/* Mode indicator */}
-      {mode !== 'chat' && messages.length > 0 && (
-        <div className="px-3 py-1 border-t bg-primary/5 flex items-center justify-between">
-          <span className="text-[10px] text-primary font-medium">
-            Mode : {mode === 'compose-post' ? '✏️ Rédaction post' : mode === 'compose-message' ? '💬 Message pro' : mode === 'profile-tips' ? '📊 Conseils profil' : mode === 'translate' ? '🌐 Traduction' : '🛡️ Admin'}
-          </span>
-          <button onClick={() => setMode('chat')} className="text-[10px] text-muted-foreground hover:text-foreground">Retour chat</button>
-        </div>
-      )}
-
-      {/* Input */}
-      <div className="p-3 border-t">
-        <form onSubmit={(e) => { e.preventDefault(); sendMessage(); }} className="flex gap-2">
-          <Input
-            ref={inputRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Posez votre question..."
-            className="text-sm"
-            disabled={loading}
-          />
-          <Button type="submit" size="icon" disabled={loading || !input.trim()}>
-            <Send className="h-4 w-4" />
-          </Button>
-        </form>
-      </div>
-    </div>
-  );
-
-  if (fullPage) return chatContent;
-  if (hideFloating) return null;
-
-  return (
-    <>
-      {!open && (
-        <button
-          onClick={() => setOpen(true)}
-          className="fixed bottom-20 md:bottom-6 right-20 z-50 h-12 w-12 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
-          aria-label="Ouvrir YAT AI Assistant"
-        >
-          <Sparkles className="h-6 w-6" />
-        </button>
-      )}
-
-      {open && (
-        <div className="fixed bottom-20 md:bottom-20 right-4 z-50 w-[380px] max-w-[calc(100vw-2rem)] bg-card border rounded-xl shadow-2xl overflow-hidden">
-          {chatContent}
-        </div>
-      )}
-    </>
-  );
+      </div>)}
+      {loading && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t('assistantWorking')}</p>}
+      {failedText && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{t('assistantFailed')}</p><Button variant="outline" size="sm" onClick={() => send(failedText, true)}><RotateCcw className="h-4 w-4 me-1" />{t('retryAction')}</Button></div>}
+      <div ref={endRef} />
+    </ScrollArea>
+    <form className="flex items-center gap-2 p-3 border-t" onSubmit={e => { e.preventDefault(); send(); }}>
+      <Input ref={inputRef} aria-label={t('assistantPlaceholder')} value={input} onChange={e => setInput(e.target.value)} placeholder={t('assistantPlaceholder')} disabled={loading} className="min-w-0" />
+      <Button type="submit" size="icon" disabled={loading || !input.trim()} aria-label={t('confirm')} className="shrink-0"><Send className="h-4 w-4" /></Button>
+    </form>
+  </div>;
+  return <>
+    {fullPage ? content : <>
+      {!open && <Button variant="outline" size="icon" aria-label={t('assistantOpen')} title={t('assistantOpen')} onClick={() => setOpen(true)} className="fixed bottom-20 md:bottom-6 end-20 z-50 h-14 w-14 rounded-full shadow-lg p-0 overflow-hidden border-2 border-primary motion-safe:hover:scale-105"><img src={avatar.url} alt="" className="h-full w-full object-cover" /></Button>}
+      {open && <aside aria-label="YAT AI Assistant" className="fixed bottom-20 end-4 z-[60] w-[380px] max-w-[calc(100vw-2rem)] bg-card border rounded-lg shadow-2xl overflow-hidden">{content}</aside>}
+    </>}
+    {postDraft !== null && <PostCreationDialog open onOpenChange={value => !value && setPostDraft(null)} initialContent={postDraft} onPostCreated={() => setPostDraft(null)} />}
+  </>;
 };

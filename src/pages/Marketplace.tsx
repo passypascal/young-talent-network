@@ -1,6 +1,11 @@
+import MemberShop from '@/components/admin/MemberShop';
+import ContentIdentitySelector from '@/components/admin/ContentIdentitySelector';
+import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
+import { useStaffPermissions } from '@/hooks/useStaffPermissions';
+import { useConnectedT } from '@/i18n/connected';
 import AdBanner from '@/components/AdBanner';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Plus, Star, MapPin, ShoppingBag, Heart, MessageSquare, Eye, Upload, X, Image, Film, FileText, Loader2, Trash2, Package, Tag, CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +20,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
 interface MarketplaceListing {
+  publication_identity?: string;
   id: string;
   user_id: string;
   title: string;
@@ -51,6 +57,12 @@ const FEATURED_CATEGORIES = [
 
 const Marketplace: React.FC = () => {
   const { t } = useLanguage();
+  const tr = useConnectedT();
+  const staff = useStaffPermissions();
+  const [params] = useSearchParams();
+  const [identity, setIdentity] = useState<ContentIdentity>({ identity: 'personal', ownerId: null });
+  const [editing, setEditing] = useState<MarketplaceListing | null>(null);
+  useEffect(() => { const owner = params.get('createFor'); if (owner && (staff.isAdmin || owner === staff.userId)) { setIdentity({ identity: 'personal', ownerId: owner }); setDialogOpen(true); } }, [params, staff.isAdmin, staff.userId]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeTab, setActiveTab] = useState('all');
@@ -137,11 +149,13 @@ const Marketplace: React.FC = () => {
   const handlePublish = async () => {
     if (!formTitle.trim()) { toast.error('Title is required'); return; }
 
+    if (!window.confirm(tr('confirmPublishContent'))) return;
     setPublishing(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { toast.error('Please sign in'); setPublishing(false); return; }
 
+      const ownerId = resolveContentOwner(user.id, identity, staff.isAdmin);
       // Upload files
       const uploadedUrls: string[] = [];
       for (const file of mediaFiles) {
@@ -157,8 +171,8 @@ const Marketplace: React.FC = () => {
         uploadedUrls.push(urlData.publicUrl);
       }
 
-      const { error } = await supabase.from('marketplace_listings').insert({
-        user_id: user.id,
+      const payload = {
+        ...(!editing ? { user_id: ownerId, publication_identity: identity.identity } : {}),
         title: formTitle,
         description: formDesc || null,
         price: parseFloat(formPrice) || 0,
@@ -168,8 +182,10 @@ const Marketplace: React.FC = () => {
         type: formType,
         category: formCategory || 'Other',
         location: formLocation || null,
-        media_urls: uploadedUrls,
-      } as any);
+        media_urls: [...(editing?.media_urls ?? []), ...uploadedUrls],
+      };
+      const query = supabase.from('marketplace_listings');
+      const { error } = editing ? await query.update(payload).eq('id', editing.id) : await query.insert({ ...payload, user_id: ownerId, publication_identity: identity.identity });
 
       if (error) throw error;
 
@@ -184,7 +200,12 @@ const Marketplace: React.FC = () => {
     }
   };
 
+  useEffect(() => { if (params.get('compose') === '1') { const draft = sessionStorage.getItem('yat-companion-product'); if (draft) { setFormDesc(draft); setDialogOpen(true); sessionStorage.removeItem('yat-companion-product'); } } }, [params]);
+
+  useEffect(() => { if (staff.isAdmin && params.get('official') === '1') { setIdentity({ identity: 'yat', ownerId: null }); setDialogOpen(true); } }, [params, staff.isAdmin]);
+
   const resetForm = () => {
+    setEditing(null); setIdentity({ identity: 'personal', ownerId: null });
     setFormTitle(''); setFormDesc(''); setFormPrice(''); setFormOriginalPrice('');
     setFormStockStatus('in_stock'); setFormCondition('new');
     setFormType('product'); setFormCategory(''); setFormLocation('');
@@ -196,7 +217,9 @@ const Marketplace: React.FC = () => {
     const matchSearch = item.title.toLowerCase().includes(search.toLowerCase());
     const matchCategory = selectedCategory === 'All' || item.category === selectedCategory;
     const matchType = activeTab === 'all' || item.type === activeTab;
-    return matchSearch && matchCategory && matchType;
+    const selectedIdentity = params.get('identity');
+    const seller = params.get('seller');
+    return matchSearch && matchCategory && matchType && (!seller || item.user_id === seller) && (!selectedIdentity || item.publication_identity === selectedIdentity);
   });
 
   const getMediaPreview = (urls: string[] | null) => {
@@ -235,8 +258,10 @@ const Marketplace: React.FC = () => {
                 <Button className="gap-1.5"><Plus className="h-4 w-4" /> {t('marketplace.sell')}</Button>
               </DialogTrigger>
               <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-                <DialogHeader><DialogTitle>{t('marketplace.createListing')}</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>{editing ? tr('editContent') : t('marketplace.createListing')}</DialogTitle></DialogHeader>
                 <div className="space-y-4 pt-2">
+                  {!editing && <ContentIdentitySelector value={identity} onChange={setIdentity} />}
+                  {editing?.media_urls?.length ? <div className="flex gap-2 flex-wrap">{editing.media_urls.map(url => <div key={url} className="relative"><img src={url} alt="" className="h-16 w-16 object-cover rounded" /><Button size="icon" variant="destructive" className="absolute top-0 end-0 h-5 w-5" aria-label={tr('delete')} onClick={() => setEditing({ ...editing, media_urls: editing.media_urls?.filter(x => x !== url) ?? [] })}><X className="h-3 w-3" /></Button></div>)}</div> : null}
                   {/* Media Upload */}
                   <div>
                     <Label className="flex items-center gap-2 mb-2">
@@ -363,6 +388,7 @@ const Marketplace: React.FC = () => {
         </div>
       </div>
 
+      {staff.isAdmin && staff.userId && <div className="max-w-5xl mx-auto px-4"><MemberShop userId={staff.userId} identity="yat" /></div>}
       {/* Filters */}
       <div className="px-4 py-4 border-b border-border">
         <div className="max-w-5xl mx-auto">
@@ -454,6 +480,7 @@ const Marketplace: React.FC = () => {
                       {item.type === 'service' ? t('marketplace.service') : t('marketplace.product')}
                     </Badge>
                   </div>
+                  {(staff.isAdmin || staff.userId === item.user_id) && <Button size="sm" variant="outline" onClick={() => { setEditing(item); setFormTitle(item.title); setFormDesc(item.description ?? ''); setFormPrice(String(item.price)); setFormOriginalPrice(item.original_price ? String(item.original_price) : ''); setFormStockStatus(item.stock_status); setFormCondition(item.condition ?? 'new'); setFormType(item.type); setFormCategory(item.category); setFormLocation(item.location ?? ''); setDialogOpen(true); }}>{tr('editContent')}</Button>}
                   {item.location && (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground"><MapPin className="h-3 w-3" /> {item.location}</div>
                   )}
@@ -470,13 +497,13 @@ const Marketplace: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1">
-                    <Link to={`/talent/${item.user_id}`} className="flex items-center gap-1.5 group/author hover:text-primary transition-colors">
+                    <Link to={item.publication_identity === 'yat' ? `/marketplace?seller=${item.user_id}&identity=yat` : `/talent/${item.user_id}`} className="flex items-center gap-1.5 group/author hover:text-primary transition-colors">
                       <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold text-muted-foreground overflow-hidden">
                         {item.profiles?.avatar_url ? (
                           <img src={item.profiles.avatar_url} alt="" className="h-full w-full object-cover" />
                         ) : (item.profiles?.name?.charAt(0) || 'U')}
                       </div>
-                      <span className="text-xs text-muted-foreground group-hover/author:text-primary">{item.profiles?.name || 'User'}</span>
+                      <span className="text-xs text-muted-foreground group-hover/author:text-primary">{item.publication_identity === 'yat' ? tr('yatIdentity') : item.publication_identity === 'admin' ? tr('adminIdentity') : item.profiles?.name || 'User'}</span>
                     </Link>
                     <Link to={`/messages?to=${item.user_id}`}>
                       <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={stock === 'out_of_stock'}>

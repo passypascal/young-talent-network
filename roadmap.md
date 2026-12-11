@@ -1,17 +1,17 @@
-# Roadmap — YAT services connectés
+# Roadmap — administration et assistant YAT
 
-- [x] Centre de notifications commun (/notifications, cloche avec compteur, liens profonds)
-- [x] Communautés sur vraies données (recherche, rejoindre/quitter avec confirmation, création)
-- [x] Notifications automatiques + droits des membres de communauté
-- [x] Page détail communauté (règles, membres et rôles, publications, contenus liés)
-- [x] Liens publication ↔ communauté/événement/formation/opportunité (affichage)
-- [ ] Ouvrir directement l'élément ciblé sur Événements/Formations/Work/Marketplace (?event=, ?course=, ?job=, ?request=)
-- [ ] Page événement : organisateurs, participants, communautés et publications liées
-- [ ] Formations reliées aux compétences du profil ; offres proposant des profils pertinents
-- [ ] Choisir une communauté / un contenu lié depuis la fenêtre de publication générale
-- [x] Préférences de notifications, anti-doublons, alerte de changement d'événement
-- [x] Page Découvrir : contenus par type, recherche, tri, raisons des suggestions, enregistrés
-- [ ] Assistant : exemples de demandes, reprise après erreur
-- [x] Espagnol, arabe (droite à gauche) et portugais dans le sélecteur
-- [ ] Traduire les anciens écrans en es/ar/pt (affichent l'anglais pour l'instant)
-- [ ] Bouton Enregistrer dans les cartes du fil d'actualité
+- [x] Création officielle YAT et au nom des membres : publications, événements, produits.
+- [x] Édition des publications et gestion des communautés pour admins et super admins.
+- [x] Boutiques des membres gérées par l’administration.
+- [x] Avatar assistant, navigation, recherche et modifications de profil avec confirmation.
+- [x] Permissions serveur, traçabilité, traductions et tests.
+- [x] Vérification connectée des parcours sans publier de contenu réel.
+
+## Travaux antérieurs hors de cette demande
+- Liens profonds événement/formation/offre et détails connectés à compléter.
+- Traduction intégrale des anciens écrans et signets du fil à compléter.
+
+## Limites
+- Vérifiés : produit officiel et boutique sur compte de test, modification du profil par assistant, navigation, refus des identités non autorisées, journal automatique, 14 tests.
+- Création de nouveaux comptes de connexion non ajoutée ; gestion des profils existants uniquement.
+- Création déléguée pour un autre membre et publication d’un événement non exercées avec de vrais contenus, afin de ne pas publier au nom d’un membre sans confirmation.

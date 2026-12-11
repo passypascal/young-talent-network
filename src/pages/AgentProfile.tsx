@@ -1,3 +1,4 @@
+import MemberShop from '@/components/admin/MemberShop';
 
 import { getProfileContacts } from '@/lib/profileContact';
 import React, { useEffect, useState } from 'react';
@@ -267,6 +268,7 @@ const AgentProfile: React.FC = () => {
           <ArrowLeft className="h-4 w-4" /> Retour
         </Button>
 
+        <MemberShop userId={agent.user_id} />
         {/* Agent Header */}
         <Card className="overflow-hidden">
           <div className="h-32 bg-gradient-to-r from-primary/20 via-accent/20 to-secondary/20" />
