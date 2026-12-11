@@ -1,4 +1,5 @@
 import { 
+  Compass,
   Home,
   Star,
   MessageSquare,
@@ -156,6 +157,13 @@ export const yatServicesItems: MenuSectionItem[] = [
     iconColor: 'text-amber-600',
     badge: 'New',
     badgeColor: 'bg-amber-500 text-white',
+  },
+  {
+    label: 'Découvrir',
+    description: 'Talents, événements, formations, opportunités',
+    icon: Compass,
+    path: '/discover',
+    iconColor: 'text-sky-500',
   },
   {
     label: 'Recherche avancée',

@@ -47,5 +47,5 @@ export const useNotifications = () => {
   const remove = async (id: string) => { await supabase.from('notifications').delete().eq('id', id); refresh(); };
 
   const items = query.data ?? [];
-  return { userId, items, loading: query.isLoading, unreadCount: items.filter(n => !n.read).length, markRead, markAllRead, remove };
+  return { userId, items, loading: query.isLoading, isError: query.isError, retry: () => query.refetch(), unreadCount: items.filter(n => !n.read).length, markRead, markAllRead, remove };
 };

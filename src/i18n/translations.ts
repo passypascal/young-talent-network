@@ -1,6 +1,6 @@
-export type Language = 'en' | 'fr' | 'ru';
+export type Language = 'en' | 'fr' | 'ru' | 'es' | 'ar' | 'pt';
 
-export const translations: Record<Language, Record<string, string>> = {
+export const translations: Record<string, Record<string, string>> & Partial<Record<Language, Record<string, string>>> = {
   en: {
     // Navbar
     'nav.search': 'Search YAT...',

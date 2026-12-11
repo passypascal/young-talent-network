@@ -15,6 +15,13 @@
       "when": 1797001914973,
       "tag": "0001_connect_services_communities",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797002248686,
+      "tag": "0002_saved_items_notification_prefs",
+      "breakpoints": true
     }
   ]
 }

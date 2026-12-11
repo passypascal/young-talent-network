@@ -10,6 +10,9 @@ import { fr, enUS, ru, es, ar, pt } from 'date-fns/locale';
 import { useNotifications, AppNotification } from '@/hooks/useNotifications';
 import { useConnectedT } from '@/i18n/connected';
 import { useLanguage } from '@/i18n/LanguageContext';
+import NotificationPreferences from '@/components/NotificationPreferences';
+import { useConnectedT3 } from '@/i18n/connected3';
+import { Settings } from 'lucide-react';
 
 const locales: Record<string, any> = { fr, en: enUS, ru, es, ar, pt };
 
@@ -38,7 +41,9 @@ const GROUPS: { key: string; types: string[] }[] = [
 ];
 
 const NotificationsTab: React.FC = () => {
-  const { userId, items, loading, unreadCount, markRead, markAllRead, remove } = useNotifications();
+  const t3 = useConnectedT3();
+  const [showPrefs, setShowPrefs] = React.useState(false);
+  const { userId, items, loading, isError, retry, unreadCount, markRead, markAllRead, remove } = useNotifications();
   const tr = useConnectedT();
   const { language } = useLanguage();
   const navigate = useNavigate();
@@ -93,14 +98,20 @@ const NotificationsTab: React.FC = () => {
           <h1 className="text-xl font-bold">{tr('notifications')}</h1>
           {unreadCount > 0 && <span className="bg-destructive text-destructive-foreground text-xs rounded-full px-2 py-0.5">{unreadCount}</span>}
         </div>
-        {unreadCount > 0 && <Button size="sm" variant="outline" onClick={markAllRead}>{tr('markAll')}</Button>}
+        <div className="flex gap-2">
+          {unreadCount > 0 && <Button size="sm" variant="outline" onClick={markAllRead}>{tr('markAll')}</Button>}
+          {userId && <Button size="sm" variant="ghost" aria-expanded={showPrefs} onClick={() => setShowPrefs(v => !v)}><Settings className="h-4 w-4 mr-1" />{t3('prefs')}</Button>}
+        </div>
       </div>
 
+      {userId && showPrefs && <div className="mb-6"><NotificationPreferences userId={userId} /></div>}
       {!userId ? (
         <div className="text-center py-12">
           <p className="text-muted-foreground mb-4">{tr('signIn')}</p>
           <Button asChild><Link to="/auth">{tr('open')}</Link></Button>
         </div>
+      ) : isError ? (
+        <div className="text-center py-12 space-y-3"><p className="text-destructive">{t3('loadError')}</p><Button variant="outline" onClick={retry}>{t3('retry')}</Button></div>
       ) : loading ? (
         <div className="flex items-center justify-center py-12">
           <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />

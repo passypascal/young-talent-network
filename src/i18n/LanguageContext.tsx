@@ -26,6 +26,7 @@ const detectLangFromBrowser = (): Language => {
   const browserLang = navigator.language?.slice(0, 2).toLowerCase();
   if (browserLang === 'fr') return 'fr';
   if (browserLang === 'ru') return 'ru';
+  if (browserLang === 'es' || browserLang === 'ar' || browserLang === 'pt') return browserLang as Language;
   return 'en';
 };
 
@@ -35,6 +36,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (saved) return saved as Language;
     return detectLangFromBrowser();
   });
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  }, [language]);
 
   // Geolocation-based language detection (only if user has not made a manual choice)
   useEffect(() => {

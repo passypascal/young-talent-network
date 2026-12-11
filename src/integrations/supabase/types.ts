@@ -1762,6 +1762,25 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          muted_types: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          muted_types?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          muted_types?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           created_at: string
@@ -2372,6 +2391,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      saved_items: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          item_type: string
+          link: string | null
+          title: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          item_type: string
+          link?: string | null
+          title?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          item_type?: string
+          link?: string | null
+          title?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       saved_profiles: {
         Row: {

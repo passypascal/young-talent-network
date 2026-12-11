@@ -9,7 +9,9 @@
 - [ ] Page événement : organisateurs, participants, communautés et publications liées
 - [ ] Formations reliées aux compétences du profil ; offres proposant des profils pertinents
 - [ ] Choisir une communauté / un contenu lié depuis la fenêtre de publication générale
-- [ ] Préférences de notifications
-- [ ] Recommandations expliquées et contenus sauvegardés dans le fil
+- [x] Préférences de notifications, anti-doublons, alerte de changement d'événement
+- [x] Page Découvrir : contenus par type, recherche, tri, raisons des suggestions, enregistrés
 - [ ] Assistant : exemples de demandes, reprise après erreur
-- [ ] Ajouter espagnol, arabe (droite à gauche) et portugais au sélecteur de langue global
+- [x] Espagnol, arabe (droite à gauche) et portugais dans le sélecteur
+- [ ] Traduire les anciens écrans en es/ar/pt (affichent l'anglais pour l'instant)
+- [ ] Bouton Enregistrer dans les cartes du fil d'actualité
