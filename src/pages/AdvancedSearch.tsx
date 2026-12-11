@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -73,7 +74,7 @@ const AdvancedSearch: React.FC = () => {
     setLoading(true);
     setSearched(true);
     try {
-      let q = supabase.from('profiles').select('*').limit(60);
+      let q = supabase.from('profiles').select(PUBLIC_PROFILE_COLUMNS).limit(60);
 
       if (profileType !== 'all') {
         q = q.eq('user_type', profileType);

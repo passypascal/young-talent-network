@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -81,7 +82,7 @@ const TalentPublicProfile: React.FC = () => {
       setCurrentUserId(user?.id || null);
 
       const [profileRes, eduRes, achRes, mediaRes, linksRes, skillsRes, ratingsRes, catsRes, presenceRes, postsRes] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', id).single(),
+        supabase.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', id).single(),
         supabase.from('talent_education').select('*').eq('user_id', id).order('start_year', { ascending: false }),
         supabase.from('talent_achievements').select('*').eq('user_id', id).order('date', { ascending: false }),
         supabase.from('talent_media').select('*').eq('user_id', id).order('created_at', { ascending: false }),
@@ -93,7 +94,7 @@ const TalentPublicProfile: React.FC = () => {
         supabase.from('posts').select('id, content, media_urls, created_at, likes_count, comments_count, visibility').eq('user_id', id).eq('is_published', true).eq('visibility', 'public').order('created_at', { ascending: false }).limit(10),
       ]);
 
-      if (profileRes.data) setProfile(profileRes.data);
+      if (profileRes.data) { const c = (await getProfileContacts([id as string]))[id as string]; setProfile({ ...(profileRes.data as any), email: c?.email ?? null, phone: c?.phone ?? null }); }
       if (eduRes.data) setEducation(eduRes.data);
       if (achRes.data) setAchievements(achRes.data);
       if (mediaRes.data) setMedia(mediaRes.data);

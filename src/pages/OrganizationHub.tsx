@@ -1,4 +1,5 @@
 
+import { getProfileContacts } from '@/lib/profileContact';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -92,9 +93,11 @@ const OrganizationHub: React.FC = () => {
       if (!orgData) {
         const { data: prof } = await supabase
           .from('profiles')
-          .select('id, name, bio, city, country, location, avatar_url, cover_photo_url, website, phone, email, user_type')
+          .select('id, name, bio, city, country, location, avatar_url, cover_photo_url, website, user_type')
           .eq('id', id!)
           .maybeSingle();
+        const _c = prof ? (await getProfileContacts([prof.id]))[prof.id] : undefined;
+        if (prof) Object.assign(prof, { phone: _c?.phone ?? null, email: _c?.email ?? null });
         if (prof && prof.user_type === 'organization') {
           orgData = {
             id: prof.id,

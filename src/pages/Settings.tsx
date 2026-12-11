@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -40,8 +41,9 @@ const Settings: React.FC = () => {
     const init = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { navigate('/auth'); return; }
-      const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-      setCurrentUser({ ...profile, email: user.email });
+      const { data: profile } = await supabase.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', user.id).single();
+      const c = profile ? (await getProfileContacts([user.id]))[user.id] : undefined;
+      setCurrentUser({ ...(profile as any), phone: c?.phone ?? null, email: user.email });
       setLoading(false);
     };
     init();

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getProfileContacts } from '@/lib/profileContact';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,12 +29,13 @@ const VerificationRequestsPanel: React.FC = () => {
     const userIds = [...new Set((reqs || []).map((r: any) => r.user_id))];
     const { data: profs } = await supabase
       .from('profiles')
-      .select('id, name, avatar_url, email, user_type')
+      .select('id, name, avatar_url, user_type')
       .in('id', userIds);
+    const contacts = await getProfileContacts(userIds as string[]);
 
     const enriched = (reqs || []).map((r: any) => ({
       ...r,
-      profile: profs?.find((p: any) => p.id === r.user_id),
+      profile: { ...(profs?.find((p: any) => p.id === r.user_id) || {}), email: contacts[r.user_id]?.email ?? null },
     }));
     setRequests(enriched);
     setLoading(false);

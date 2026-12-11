@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getProfileContacts } from '@/lib/profileContact';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -55,9 +56,10 @@ export const LinkedAccountsManager: React.FC = () => {
     const ids = Array.from(new Set(rows.flatMap(r => [r.owner_user_id, r.linked_user_id])));
     if (ids.length) {
       const { data: profs } = await supabase.from('profiles')
-        .select('id, name, email, avatar_url, user_type').in('id', ids);
+        .select('id, name, avatar_url, user_type').in('id', ids);
+      const contacts = await getProfileContacts(ids);
       const map: Record<string, ProfileLite> = {};
-      (profs || []).forEach((p: any) => { map[p.id] = p; });
+      (profs || []).forEach((p: any) => { map[p.id] = { ...p, email: contacts[p.id]?.email ?? '' }; });
       setProfiles(map);
     }
     setLoading(false);
@@ -68,11 +70,19 @@ export const LinkedAccountsManager: React.FC = () => {
   const handleSearch = async () => {
     if (!query.trim() || !me) return;
     setSearching(true);
-    const { data } = await supabase.from('profiles')
-      .select('id, name, email, avatar_url, user_type')
-      .or(`email.ilike.%${query}%,name.ilike.%${query}%`)
-      .neq('id', me).limit(8);
-    setSearchResults((data as ProfileLite[]) || []);
+    const q = query.trim();
+    let results: any[] = [];
+    if (q.includes('@')) {
+      const { data } = await supabase.rpc('find_profile_by_email', { _email: q });
+      results = (data || []).map((p: any) => ({ ...p, email: '' }));
+    } else {
+      const { data } = await supabase.from('profiles')
+        .select('id, name, avatar_url, user_type')
+        .ilike('name', `%${q.replace(/[%,()]/g, '')}%`)
+        .neq('id', me).limit(8);
+      results = (data || []).map((p: any) => ({ ...p, email: '' }));
+    }
+    setSearchResults(results as ProfileLite[]);
     setSearching(false);
   };
 

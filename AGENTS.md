@@ -5,3 +5,5 @@
 - Community permissions come from DB function community_role() (creator=admin, moderators via community_members.role); UI only mirrors it.
 - Discover relevance + reasons live in src/lib/discoverRanking.ts (tested); keep scoring there, not in components.
 - Vitest is pinned to v2 because the project uses Vite 5.
+- profiles.email/phone are column-revoked for clients: never select('*') on profiles; use PUBLIC_PROFILE_COLUMNS and getProfileContacts() from src/lib/profileContact.ts (server decides visibility). A new profiles column needs an explicit GRANT SELECT. Why: protect personal contact data.
+- Staff actions are logged by the log_staff_action() trigger into admin_audit_log (no client writes). Moderators: reports, posts, comments; everything else admin-only, enforced in RLS. Why: role separation + traceability.

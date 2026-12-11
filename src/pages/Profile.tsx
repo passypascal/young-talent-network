@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { useNavigate } from 'react-router-dom';
 import { user } from '@/components/profile/ProfileData';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -60,7 +61,7 @@ const Profile: React.FC = () => {
       if (!authUser) { navigate('/auth'); return; }
       setUserId(authUser.id);
       const [profileRes, presenceRes, resumesRes, achievementsRes, mediaRes, linksRes, eduRes, badgesRes, coinsRes] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', authUser.id).single(),
+        supabase.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', authUser.id).single(),
         supabase.from('talent_presence').select('*').eq('user_id', authUser.id),
         supabase.from('talent_resumes').select('*, categories(name, name_fr)').eq('user_id', authUser.id),
         supabase.from('talent_achievements').select('*').eq('user_id', authUser.id).order('date', { ascending: false }),
@@ -70,7 +71,7 @@ const Profile: React.FC = () => {
         supabase.from('user_badges').select('*').eq('user_id', authUser.id).order('earned_at', { ascending: false }),
         supabase.from('coin_transactions').select('*').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(50),
       ]);
-      if (profileRes.data) setProfile(profileRes.data);
+      if (profileRes.data) { const c = (await getProfileContacts([authUser.id]))[authUser.id]; setProfile({ ...(profileRes.data as any), email: c?.email ?? null, phone: c?.phone ?? null }); }
       if (presenceRes.data) setTalentPresence(presenceRes.data);
       if (resumesRes.data) setResumes(resumesRes.data);
       if (achievementsRes.data) setAchievements(achievementsRes.data);

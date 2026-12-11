@@ -48,6 +48,40 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_role: string | null
+          created_at: string
+          details: Json | null
+          id: string
+          target_id: string | null
+          target_table: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_table: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_table?: string
+        }
+        Relationships: []
+      }
       advertisements: {
         Row: {
           clicks_count: number
@@ -3685,6 +3719,23 @@ export type Database = {
       create_group_conversation: {
         Args: { _name: string; _user_ids: string[] }
         Returns: string
+      }
+      find_profile_by_email: {
+        Args: { _email: string }
+        Returns: {
+          avatar_url: string
+          id: string
+          name: string
+          user_type: string
+        }[]
+      }
+      get_profiles_contact: {
+        Args: { _ids: string[] }
+        Returns: {
+          email: string
+          id: string
+          phone: string
+        }[]
       }
       has_role: {
         Args: {

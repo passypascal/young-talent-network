@@ -1,4 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import AuditLogPanel from '@/components/admin/AuditLogPanel';
+import { useConnectedT4 } from '@/i18n/connected4';
+import { History } from 'lucide-react';
+import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +28,8 @@ const AdminPanel: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
+  const isAdmin = currentUserRole === 'admin';
+  const t4 = useConnectedT4();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
   const [posts, setPosts] = useState<any[]>([]);
@@ -212,7 +218,7 @@ const AdminPanel: React.FC = () => {
 
   const fetchData = async () => {
     const [usersRes, postsRes, eventsRes, communitiesRes, adsRes, listingsRes] = await Promise.all([
-      supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('profiles').select(PUBLIC_PROFILE_COLUMNS).order('created_at', { ascending: false }).limit(100),
       supabase.from('posts').select('*, profiles!posts_user_id_fkey(name, avatar_url)').order('created_at', { ascending: false }).limit(50),
       supabase.from('events').select('*').order('created_at', { ascending: false }).limit(50),
       supabase.from('communities').select('*').order('created_at', { ascending: false }).limit(50),
@@ -222,7 +228,8 @@ const AdminPanel: React.FC = () => {
     if (adsRes.data) setAds(adsRes.data);
     if (listingsRes.data) setMarketplaceListings(listingsRes.data);
     if (usersRes.data) {
-      setUsers(usersRes.data);
+      const contacts = await getProfileContacts(usersRes.data.map((u: any) => u.id));
+      setUsers(usersRes.data.map((u: any) => ({ ...u, email: contacts[u.id]?.email ?? null, phone: contacts[u.id]?.phone ?? null })));
       // Calculate stats from real data
       const now = new Date();
       const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -397,15 +404,21 @@ const AdminPanel: React.FC = () => {
       <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-4">
         <TabsList className="flex-wrap">
           <TabsTrigger value="overview">{t('admin.overview') || 'Overview'}</TabsTrigger>
-          <TabsTrigger value="users">{t('admin.userManagement') || 'Users'}</TabsTrigger>
+          {isAdmin && <TabsTrigger value="users">{t('admin.userManagement') || 'Users'}</TabsTrigger>}
           <TabsTrigger value="content">{t('admin.contentManagement') || 'Content'}</TabsTrigger>
-          <TabsTrigger value="events">{t('admin.eventsManagement') || 'Events'}</TabsTrigger>
+          {isAdmin && <TabsTrigger value="events">{t('admin.eventsManagement') || 'Events'}</TabsTrigger>}
           <TabsTrigger value="moderation">{t('admin.contentModeration') || 'Moderation'}</TabsTrigger>
-          <TabsTrigger value="communities"><Building2 className="h-4 w-4 mr-1" />Communities</TabsTrigger>
-          <TabsTrigger value="marketplace"><ShoppingBag className="h-4 w-4 mr-1" />Маркетплейс</TabsTrigger>
-          <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" />Реклама</TabsTrigger>
-          <TabsTrigger value="verification"><Shield className="h-4 w-4 mr-1" />Vérification</TabsTrigger>
+          {isAdmin && <TabsTrigger value="communities"><Building2 className="h-4 w-4 mr-1" />Communities</TabsTrigger>}
+          {isAdmin && <TabsTrigger value="marketplace"><ShoppingBag className="h-4 w-4 mr-1" />Маркетплейс</TabsTrigger>}
+          {isAdmin && <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" />Реклама</TabsTrigger>}
+          {isAdmin && <TabsTrigger value="verification"><Shield className="h-4 w-4 mr-1" />Vérification</TabsTrigger>}
+          <TabsTrigger value="journal"><History className="h-4 w-4 mr-1" />{t4('journal')}</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="journal" className="space-y-4">
+          <Card className="border-dashed"><CardContent className="p-4 text-sm"><p className="font-medium mb-1">{t4('permsTitle')}</p><p className="text-muted-foreground">{isAdmin ? t4('permsAdmin') : t4('permsMod')}</p></CardContent></Card>
+          <AuditLogPanel />
+        </TabsContent>
 
         <TabsContent value="verification" className="space-y-4">
           <VerificationRequestsPanel />

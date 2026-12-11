@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import PostCard from './PostCard';
 import { Button } from './ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
@@ -40,7 +41,7 @@ const Feed: React.FC = () => {
     if (user) {
       const { data: profile } = await supabase
         .from('profiles')
-        .select('*')
+        .select(PUBLIC_PROFILE_COLUMNS)
         .eq('id', user.id)
         .single();
       setCurrentUser(profile);

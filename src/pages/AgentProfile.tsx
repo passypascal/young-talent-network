@@ -1,4 +1,5 @@
 
+import { getProfileContacts } from '@/lib/profileContact';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -112,9 +113,10 @@ const AgentProfile: React.FC = () => {
       if (!agentData) {
         const { data: pf } = await supabase
           .from('profiles')
-          .select('id, name, avatar_url, bio, city, country, location, cover_photo_url, website, phone, email, user_type, sport_type')
+          .select('id, name, avatar_url, bio, city, country, location, cover_photo_url, website, user_type, sport_type')
           .eq('id', id!)
           .maybeSingle();
+        const _c = pf ? (await getProfileContacts([pf.id]))[pf.id] : undefined;
         if (pf) {
           agentData = {
             id: pf.id,
@@ -130,8 +132,8 @@ const AgentProfile: React.FC = () => {
             bio: pf.bio,
             avatar_url: pf.avatar_url,
             location: pf.location || [pf.city, pf.country].filter(Boolean).join(', '),
-            phone: pf.phone,
-            email: pf.email,
+            phone: _c?.phone ?? null,
+            email: _c?.email ?? null,
             website: pf.website,
             deals_completed: 0,
           } as any;
