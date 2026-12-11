@@ -3499,6 +3499,7 @@ export type Database = {
       }
     }
     Functions: {
+      actor_name: { Args: { _id: string }; Returns: string }
       create_conversation_with_participant: {
         Args: { _other_user_id: string }
         Returns: string
@@ -3520,7 +3521,22 @@ export type Database = {
         Args: { _conversation_id: string; _user_id: string }
         Returns: boolean
       }
+      push_notification: {
+        Args: {
+          _actor: string
+          _link: string
+          _message: string
+          _title: string
+          _type: string
+          _user: string
+        }
+        Returns: undefined
+      }
       sync_linked_account: { Args: { _link_id: string }; Returns: undefined }
+      user_community_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

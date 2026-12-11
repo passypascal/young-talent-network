@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Navbar from '@/components/Navbar';
-import { Users, Plus, Search, Lock } from 'lucide-react';
+import { Users, Plus, Search, Lock, Share2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -112,7 +112,7 @@ const Communities: React.FC = () => {
                   {c.creator_id === userId ? null : joined
                     ? <Button variant="outline" size="sm" className="flex-1" disabled={leaveM.isPending} onClick={() => leaveM.mutate(c)}>{tr('leave')}</Button>
                     : <Button size="sm" className="flex-1" disabled={joinM.isPending} onClick={() => requireAuth() && setConfirm({ kind: 'join', community: c })}>{tr('join')}</Button>}
-                  <ShareMenu url={`${window.location.origin}/communities?q=${encodeURIComponent(c.name)}`} title={c.name} />
+                  <ShareMenu url={`${window.location.origin}/communities?q=${encodeURIComponent(c.name)}`} title={c.name}><Button variant="ghost" size="sm" aria-label="Share"><Share2 className="h-4 w-4" /></Button></ShareMenu>
                 </div>
               </CardContent>
             </Card>
@@ -124,7 +124,7 @@ const Communities: React.FC = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="max-w-6xl mx-auto px-4 pt-20 pb-24">
+      <div className="max-w-6xl mx-auto px-4 pt-20 pb-24">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h1 className="text-2xl font-bold flex items-center gap-2"><Users className="h-6 w-6" aria-hidden />{tr('communities')}</h1>
           <Button onClick={() => requireAuth() && setCreateOpen(true)}><Plus className="h-4 w-4 mr-1" />{tr('create')}</Button>
@@ -141,7 +141,7 @@ const Communities: React.FC = () => {
           <TabsContent value="discover">{renderGrid(all, tr('noCommunities'))}</TabsContent>
           <TabsContent value="mine">{renderGrid(mine, tr('noJoined'))}</TabsContent>
         </Tabs>
-      </main>
+      </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
