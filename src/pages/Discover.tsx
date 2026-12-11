@@ -1,3 +1,4 @@
+import AdBanner from '@/components/AdBanner';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -93,6 +94,7 @@ const Discover: React.FC = () => {
     <div className="min-h-screen bg-background">
       <Navbar />
       <div className="max-w-6xl mx-auto px-4 pt-20 pb-24">
+        <AdBanner placement="banner" className="mb-4" />
         <h1 className="text-2xl font-bold flex items-center gap-2"><Compass className="h-6 w-6" aria-hidden />{tr('discover')}</h1>
         <p className="text-muted-foreground mb-4">{tr('discoverSub')}</p>
 

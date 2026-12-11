@@ -1,3 +1,4 @@
+import AdBanner from '@/components/AdBanner';
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -36,6 +37,7 @@ const Learning: React.FC = () => {
     return (
       <div className="min-h-screen bg-gradient-to-b from-blue-50 to-purple-50">
         <main className="container mx-auto px-4 py-12">
+        <AdBanner placement="banner" className="mb-4" />
           <GlassMorphism className="p-6">
             {path === 'explore' ? <LearningExplore onBack={handleBack} /> : <LearningCreate onBack={handleBack} />}
           </GlassMorphism>

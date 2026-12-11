@@ -1,3 +1,5 @@
+import SuperAdminPanel from '@/components/admin/SuperAdminPanel';
+import { Crown } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import AuditLogPanel from '@/components/admin/AuditLogPanel';
 import { useConnectedT4 } from '@/i18n/connected4';
@@ -28,7 +30,8 @@ const AdminPanel: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
-  const isAdmin = currentUserRole === 'admin';
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const isAdmin = currentUserRole === 'admin' || isSuperAdmin;
   const t4 = useConnectedT4();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
@@ -201,6 +204,7 @@ const AdminPanel: React.FC = () => {
       const { data: roles } = await supabase.from('user_roles').select('role').eq('user_id', user.id);
       if (roles && roles.length > 0) {
         const hasAdmin = roles.some(r => r.role === 'admin');
+        setIsSuperAdmin(roles.some(r => (r.role as string) === 'super_admin'));
         setCurrentUserRole(hasAdmin ? 'admin' : roles[0].role);
       } else {
         setCurrentUserRole('user');
@@ -412,8 +416,15 @@ const AdminPanel: React.FC = () => {
           {isAdmin && <TabsTrigger value="marketplace"><ShoppingBag className="h-4 w-4 mr-1" />Маркетплейс</TabsTrigger>}
           {isAdmin && <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" />Реклама</TabsTrigger>}
           {isAdmin && <TabsTrigger value="verification"><Shield className="h-4 w-4 mr-1" />Vérification</TabsTrigger>}
+          {isSuperAdmin && <TabsTrigger value="superadmin"><Crown className="h-4 w-4 mr-1" />Super Admin</TabsTrigger>}
           <TabsTrigger value="journal"><History className="h-4 w-4 mr-1" />{t4('journal')}</TabsTrigger>
         </TabsList>
+
+        {isSuperAdmin && (
+          <TabsContent value="superadmin" className="space-y-4">
+            <SuperAdminPanel />
+          </TabsContent>
+        )}
 
         <TabsContent value="journal" className="space-y-4">
           <Card className="border-dashed"><CardContent className="p-4 text-sm"><p className="font-medium mb-1">{t4('permsTitle')}</p><p className="text-muted-foreground">{isAdmin ? t4('permsAdmin') : t4('permsMod')}</p></CardContent></Card>

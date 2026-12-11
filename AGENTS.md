@@ -7,3 +7,4 @@
 - Vitest is pinned to v2 because the project uses Vite 5.
 - profiles.email/phone are column-revoked for clients: never select('*') on profiles; use PUBLIC_PROFILE_COLUMNS and getProfileContacts() from src/lib/profileContact.ts (server decides visibility). A new profiles column needs an explicit GRANT SELECT. Why: protect personal contact data.
 - Staff actions are logged by the log_staff_action() trigger into admin_audit_log (no client writes). Moderators: reports, posts, comments; everything else admin-only, enforced in RLS. Why: role separation + traceability.
+- Super admin = app_role 'super_admin' checked by is_super_admin(); a "Super admin full access" policy exists on every public table (audit log read-only) and storage.objects. A new table needs the same policy. Why: owner requires one account able to edit/create everything.

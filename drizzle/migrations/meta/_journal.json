@@ -29,6 +29,20 @@
       "when": 1797002712818,
       "tag": "0003_privacy_audit_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797003740293,
+      "tag": "0004_add_super_admin_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797003760602,
+      "tag": "0005_super_admin_full_access",
+      "breakpoints": true
     }
   ]
 }

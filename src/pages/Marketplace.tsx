@@ -1,3 +1,4 @@
+import AdBanner from '@/components/AdBanner';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Plus, Star, MapPin, ShoppingBag, Heart, MessageSquare, Eye, Upload, X, Image, Film, FileText, Loader2, Trash2, Package, Tag, CheckCircle2, XCircle } from 'lucide-react';
@@ -216,6 +217,7 @@ const Marketplace: React.FC = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Hero */}
+        <AdBanner placement="banner" className="mb-4" />
       <div className="bg-gradient-to-br from-primary/10 via-accent to-primary/5 px-4 py-8 md:py-12">
         <div className="max-w-4xl mx-auto text-center space-y-4">
           <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-sm font-semibold">
