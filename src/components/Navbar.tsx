@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/useTheme';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { PostCreationDialog } from './PostCreationDialog';
+import { useNotifications } from '@/hooks/useNotifications';
 
 const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -18,6 +19,7 @@ const Navbar: React.FC = () => {
   const isMobile = useIsMobile();
   const { theme, toggleTheme } = useTheme();
   const { t } = useLanguage();
+  const { unreadCount } = useNotifications();
 
   return (
     <header className="fixed top-0 left-0 right-0 h-14 bg-card border-b border-border shadow-sm z-50">
@@ -120,8 +122,13 @@ const Navbar: React.FC = () => {
               className="rounded-full bg-muted hover:bg-muted/80"
               asChild
             >
-              <Link to="/messages">
+              <Link to="/notifications" aria-label="Notifications" className="relative">
                 <Bell className="h-5 w-5 text-foreground" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </Link>
             </Button>
             <Button 

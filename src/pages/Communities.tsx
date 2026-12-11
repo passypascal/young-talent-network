@@ -1,215 +1,175 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Navbar from '@/components/Navbar';
-import GlassMorphism from '@/components/GlassMorphism';
-import { Users, Globe, Settings, Plus, MessageSquare, Clock, Heart } from 'lucide-react';
+import { Users, Plus, Search, Lock } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useLanguage } from '@/i18n/LanguageContext';
-import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import { useConnectedT } from '@/i18n/connected';
 import ShareMenu from '@/components/share/ShareMenu';
 
-interface Community {
-  id: number;
-  name: string;
-  members: number;
-  category: string;
-  image: string;
-  description: string;
-  isJoined: boolean;
-}
-
-const initialCommunities: Community[] = [
-  { id: 1, name: 'Music Producers Network', members: 1245, category: 'Music', image: '/placeholder.svg', description: 'A community for music producers to share tips, collaborate, and grow together.', isJoined: true },
-  { id: 2, name: 'Young Actors Guild', members: 873, category: 'Acting', image: '/placeholder.svg', description: 'Support network for young actors pursuing their dreams in film, TV, and theater.', isJoined: false },
-  { id: 3, name: 'Digital Art Collective', members: 621, category: 'Art & Design', image: '/placeholder.svg', description: 'A space for digital artists to showcase work, get feedback, and find opportunities.', isJoined: true },
-  { id: 4, name: 'Writers Workshop', members: 435, category: 'Writing', image: '/placeholder.svg', description: 'For writers of all genres to workshop ideas, get feedback, and improve their craft.', isJoined: false },
-];
-
-const initialPosts = [
-  { id: 1, author: { name: 'Jane Smith', avatar: '/placeholder.svg' }, community: 'Music Producers Network', content: 'Just released my new track "Ambient Dreams" - created entirely using analog synths. Would love your feedback!', time: '2 hours ago', likes: 24, comments: 8 },
-  { id: 2, author: { name: 'Alex Chen', avatar: '/placeholder.svg' }, community: 'Digital Art Collective', content: 'Sharing my latest digital painting inspired by cyberpunk aesthetics. Created in Procreate using a custom brush set.', time: '5 hours ago', likes: 47, comments: 12 },
-];
+interface Community { id: string; name: string; description: string | null; image_url: string | null; is_private: boolean | null; members_count: number | null; creator_id: string; }
 
 const Communities: React.FC = () => {
-  const { t } = useLanguage();
-  const { toast } = useToast();
-  const [communities, setCommunities] = useState<Community[]>(initialCommunities);
-  const [posts] = useState(initialPosts);
-  const [likedPosts, setLikedPosts] = useState<Set<number>>(new Set());
+  const tr = useConnectedT();
+  const qc = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') || 'discover';
+  const q = params.get('q') || '';
+  const [userId, setUserId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', description: '', is_private: false });
+  const [confirm, setConfirm] = useState<{ kind: 'create' | 'join'; community?: Community } | null>(null);
 
-  const toggleJoin = (id: number) => {
-    setCommunities((prev) =>
-      prev.map((c) =>
-        c.id === id
-          ? { ...c, isJoined: !c.isJoined, members: c.isJoined ? c.members - 1 : c.members + 1 }
-          : c
-      )
-    );
-    const c = communities.find((x) => x.id === id);
-    toast({
-      title: c?.isJoined ? 'Communauté quittée' : 'Bienvenue !',
-      description: c?.isJoined ? `Vous avez quitté ${c?.name}` : `Vous avez rejoint ${c?.name}`,
-    });
-  };
+  useEffect(() => { supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null)); }, []);
 
-  const createCommunity = () => {
-    toast({ title: 'Bientôt disponible', description: 'La création de communauté sera bientôt disponible.' });
-  };
+  const setParam = (k: string, v: string) => setParams(prev => { const n = new URLSearchParams(prev); v ? n.set(k, v) : n.delete(k); return n; }, { replace: true });
 
-  const viewCommunity = (c: Community) => {
-    toast({ title: c.name, description: `Ouverture du fil de ${c.name}...` });
-  };
+  const communitiesQ = useQuery({
+    queryKey: ['communities', q],
+    queryFn: async () => {
+      let req = supabase.from('communities').select('id,name,description,image_url,is_private,members_count,creator_id').order('members_count', { ascending: false }).limit(60);
+      if (q) req = req.ilike('name', `%${q}%`);
+      const { data, error } = await req;
+      if (error) throw error;
+      return (data ?? []) as Community[];
+    },
+  });
 
-  const openSettings = (c: Community) => {
-    toast({ title: 'Paramètres', description: `Paramètres de ${c.name} à venir.` });
-  };
+  const membershipQ = useQuery({
+    queryKey: ['community-memberships', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('community_members').select('community_id').eq('user_id', userId!);
+      if (error) throw error;
+      return new Set((data ?? []).map(r => r.community_id));
+    },
+  });
+  const joinedIds = membershipQ.data ?? new Set<string>();
 
-  const toggleLike = (postId: number) => {
-    setLikedPosts((prev) => {
-      const next = new Set(prev);
-      next.has(postId) ? next.delete(postId) : next.add(postId);
-      return next;
-    });
-  };
+  const invalidate = () => { qc.invalidateQueries({ queryKey: ['communities'] }); qc.invalidateQueries({ queryKey: ['community-memberships'] }); };
 
-  const openComments = (postId: number) => {
-    toast({ title: 'Commentaires', description: 'Module de commentaires en cours d\'intégration.' });
-  };
+  const joinM = useMutation({
+    mutationFn: async (c: Community) => {
+      const { error } = await supabase.from('community_members').insert({ community_id: c.id, user_id: userId! });
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success(tr('joined')); invalidate(); },
+    onError: () => toast.error(tr('error')),
+  });
+  const leaveM = useMutation({
+    mutationFn: async (c: Community) => {
+      const { error } = await supabase.from('community_members').delete().eq('community_id', c.id).eq('user_id', userId!);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success(tr('left')); invalidate(); },
+    onError: () => toast.error(tr('error')),
+  });
+  const createM = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.from('communities').insert({ name: form.name.trim(), description: form.description.trim() || null, is_private: form.is_private, creator_id: userId! }).select('id').single();
+      if (error) throw error;
+      await supabase.from('community_members').insert({ community_id: data.id, user_id: userId!, role: 'admin' });
+    },
+    onSuccess: () => { toast.success(tr('created')); setCreateOpen(false); setForm({ name: '', description: '', is_private: false }); invalidate(); },
+    onError: () => toast.error(tr('error')),
+  });
+
+  const requireAuth = () => { if (!userId) { window.location.assign('/auth'); return false; } return true; };
+
+  const all = communitiesQ.data ?? [];
+  const mine = all.filter(c => joinedIds.has(c.id) || c.creator_id === userId);
+
+  const renderGrid = (list: Community[], empty: string) => (
+    communitiesQ.isLoading ? <div className="flex justify-center py-12"><div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" /></div>
+    : communitiesQ.isError ? <p className="text-center text-destructive py-12">{tr('error')}</p>
+    : list.length === 0 ? <p className="text-center text-muted-foreground py-12">{empty}</p>
+    : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {list.map(c => {
+          const joined = joinedIds.has(c.id);
+          return (
+            <Card key={c.id} className="overflow-hidden">
+              <CardContent className="p-4 flex flex-col gap-3 h-full">
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-12 w-12"><AvatarImage src={c.image_url ?? undefined} alt="" /><AvatarFallback>{c.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold truncate flex items-center gap-1">{c.name}{c.is_private && <Lock className="h-3 w-3" aria-label={tr('private')} />}</h3>
+                    <p className="text-xs text-muted-foreground">{c.members_count ?? 0} {tr('members')}</p>
+                  </div>
+                </div>
+                {c.description && <p className="text-sm text-muted-foreground line-clamp-3">{c.description}</p>}
+                <div className="mt-auto flex gap-2">
+                  {c.creator_id === userId ? null : joined
+                    ? <Button variant="outline" size="sm" className="flex-1" disabled={leaveM.isPending} onClick={() => leaveM.mutate(c)}>{tr('leave')}</Button>
+                    : <Button size="sm" className="flex-1" disabled={joinM.isPending} onClick={() => requireAuth() && setConfirm({ kind: 'join', community: c })}>{tr('join')}</Button>}
+                  <ShareMenu url={`${window.location.origin}/communities?q=${encodeURIComponent(c.name)}`} title={c.name} />
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-purple-50">
+    <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="container mx-auto px-4 py-12">
-        <GlassMorphism className="p-6 mb-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <Users className="h-6 w-6" />
-              <h1 className="text-2xl font-bold">{t('communities.title')}</h1>
-            </div>
-            <Button onClick={createCommunity}><Plus className="h-4 w-4 mr-2" />{t('communities.createCommunity')}</Button>
-          </div>
-
-          <Tabs defaultValue="discover">
-            <TabsList className="mb-4">
-              <TabsTrigger value="discover">{t('communities.discover')}</TabsTrigger>
-              <TabsTrigger value="my-communities">{t('communities.myCommunities')}</TabsTrigger>
-              <TabsTrigger value="recommended">{t('communities.recommended')}</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="discover" className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {communities.map(community => (
-                  <GlassMorphism key={community.id} className="p-4 hover:shadow-md transition-shadow">
-                    <div className="flex gap-4">
-                      <div className="w-16 h-16 rounded-lg overflow-hidden bg-gray-200">
-                        <img src={community.image} alt={community.name} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-semibold">{community.name}</h3>
-                        <div className="flex items-center text-sm text-gray-600 mt-1">
-                          <Users className="h-3 w-3 mr-1" />
-                          <span>{community.members} {t('communities.members')}</span>
-                          <span className="mx-2">•</span>
-                          <span>{community.category}</span>
-                        </div>
-                        <p className="text-sm mt-1 text-gray-600 line-clamp-2">{community.description}</p>
-                        <Button
-                          variant={community.isJoined ? "outline" : "default"}
-                          size="sm"
-                          className="mt-2"
-                          onClick={() => toggleJoin(community.id)}
-                        >
-                          {community.isJoined ? t('communities.joined') : t('communities.join')}
-                        </Button>
-                      </div>
-                    </div>
-                  </GlassMorphism>
-                ))}
-              </div>
-            </TabsContent>
-
-            <TabsContent value="my-communities">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {communities.filter(c => c.isJoined).map(community => (
-                  <GlassMorphism key={community.id} className="p-4 hover:shadow-md transition-shadow">
-                    <div className="flex gap-4">
-                      <div className="w-16 h-16 rounded-lg overflow-hidden bg-gray-200">
-                        <img src={community.image} alt={community.name} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-semibold">{community.name}</h3>
-                        <div className="flex items-center text-sm text-gray-600 mt-1">
-                          <Users className="h-3 w-3 mr-1" />
-                          <span>{community.members} {t('communities.members')}</span>
-                        </div>
-                        <div className="flex gap-2 mt-2">
-                          <Button size="sm" variant="outline" onClick={() => viewCommunity(community)}>
-                            <MessageSquare className="h-3 w-3 mr-1" />{t('communities.view')}
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => openSettings(community)}>
-                            <Settings className="h-3 w-3 mr-1" />{t('communities.settings')}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </GlassMorphism>
-                ))}
-              </div>
-            </TabsContent>
-
-            <TabsContent value="recommended">
-              <p>{t('communities.recommendedDesc')}</p>
-            </TabsContent>
-          </Tabs>
-        </GlassMorphism>
-
-        <GlassMorphism className="p-6">
-          <h2 className="text-xl font-semibold mb-4">{t('communities.communityPosts')}</h2>
-          <div className="space-y-4">
-            {posts.map(post => {
-              const liked = likedPosts.has(post.id);
-              return (
-                <GlassMorphism key={post.id} className="p-4">
-                  <div className="mb-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Avatar><AvatarImage src={post.author.avatar} alt={post.author.name} /><AvatarFallback>{post.author.name.charAt(0)}</AvatarFallback></Avatar>
-                        <div>
-                          <h4 className="font-medium">{post.author.name}</h4>
-                          <div className="flex items-center text-xs text-gray-500">
-                            <Globe className="h-3 w-3 mr-1" /><span>{post.community}</span><span className="mx-1">•</span><Clock className="h-3 w-3 mr-1" /><span>{post.time}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <p className="text-gray-700 mb-3">{post.content}</p>
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex gap-4">
-                      <button
-                        onClick={() => toggleLike(post.id)}
-                        className={`flex items-center gap-1 transition-colors ${liked ? 'text-red-500' : 'text-gray-600 hover:text-primary'}`}
-                      >
-                        <Heart className={`h-4 w-4 ${liked ? 'fill-current' : ''}`} /> {post.likes + (liked ? 1 : 0)}
-                      </button>
-                      <button onClick={() => openComments(post.id)} className="flex items-center gap-1 text-gray-600 hover:text-primary">
-                        <MessageSquare className="h-4 w-4" /> {post.comments}
-                      </button>
-                    </div>
-                    <ShareMenu
-                      url={`${window.location.origin}/communities#post-${post.id}`}
-                      title={`${post.author.name} dans ${post.community}: ${post.content}`}
-                    >
-                      <button className="text-gray-600 hover:text-primary">{t('communities.share')}</button>
-                    </ShareMenu>
-                  </div>
-                </GlassMorphism>
-              );
-            })}
-          </div>
-        </GlassMorphism>
+      <main className="max-w-6xl mx-auto px-4 pt-20 pb-24">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <h1 className="text-2xl font-bold flex items-center gap-2"><Users className="h-6 w-6" aria-hidden />{tr('communities')}</h1>
+          <Button onClick={() => requireAuth() && setCreateOpen(true)}><Plus className="h-4 w-4 mr-1" />{tr('create')}</Button>
+        </div>
+        <div className="relative mb-4">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden />
+          <Input className="pl-9" placeholder={tr('search')} aria-label={tr('search')} defaultValue={q} onChange={e => setParam('q', e.target.value)} />
+        </div>
+        <Tabs value={tab} onValueChange={v => setParam('tab', v)}>
+          <TabsList className="mb-4">
+            <TabsTrigger value="discover">{tr('discover')}</TabsTrigger>
+            <TabsTrigger value="mine">{tr('myCommunities')} ({mine.length})</TabsTrigger>
+          </TabsList>
+          <TabsContent value="discover">{renderGrid(all, tr('noCommunities'))}</TabsContent>
+          <TabsContent value="mine">{renderGrid(mine, tr('noJoined'))}</TabsContent>
+        </Tabs>
       </main>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{tr('create')}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div><Label htmlFor="c-name">{tr('name')}</Label><Input id="c-name" maxLength={80} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+            <div><Label htmlFor="c-desc">{tr('description')}</Label><Textarea id="c-desc" maxLength={500} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+            <div className="flex items-center gap-2"><Switch id="c-priv" checked={form.is_private} onCheckedChange={v => setForm(f => ({ ...f, is_private: v }))} /><Label htmlFor="c-priv">{tr('private')}</Label></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>{tr('cancel')}</Button>
+            <Button disabled={form.name.trim().length < 3} onClick={() => setConfirm({ kind: 'create' })}>{tr('create')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!confirm} onOpenChange={o => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm?.kind === 'create' ? form.name : confirm?.community?.name}</AlertDialogTitle>
+            <AlertDialogDescription>{confirm?.kind === 'create' ? tr('confirmCreate') : tr('confirmJoin')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr('cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { confirm?.kind === 'create' ? createM.mutate() : confirm?.community && joinM.mutate(confirm.community); setConfirm(null); }}>{tr('confirm')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

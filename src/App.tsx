@@ -35,6 +35,7 @@ import Marketplace from "./pages/Marketplace";
 import Social from "./pages/Social";
 import YatDatabase from "./pages/YatDatabase";
 import Feed from "./pages/Feed";
+import Notifications from "./pages/Notifications";
 import Calls from "./pages/Calls";
 import Install from "./pages/Install";
 import SettingsPage from "./pages/Settings";
@@ -87,6 +88,7 @@ const App = () => {
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/feed" element={<Feed />} />
+                <Route path="/notifications" element={<Notifications />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/auth" element={<Authentication />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
