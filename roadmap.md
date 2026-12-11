@@ -3,8 +3,12 @@
 - [x] Centre de notifications commun (/notifications, cloche avec compteur, liens profonds)
 - [x] Communautés sur vraies données (recherche, rejoindre/quitter avec confirmation, création)
 - [x] Notifications automatiques + droits des membres de communauté
-- [ ] Page détail communauté (règles, membres et rôles, publications, événements)
-- [ ] Liens publication ↔ communauté/événement/formation/opportunité
+- [x] Page détail communauté (règles, membres et rôles, publications, contenus liés)
+- [x] Liens publication ↔ communauté/événement/formation/opportunité (affichage)
+- [ ] Ouvrir directement l'élément ciblé sur Événements/Formations/Work/Marketplace (?event=, ?course=, ?job=, ?request=)
+- [ ] Page événement : organisateurs, participants, communautés et publications liées
+- [ ] Formations reliées aux compétences du profil ; offres proposant des profils pertinents
+- [ ] Choisir une communauté / un contenu lié depuis la fenêtre de publication générale
 - [ ] Préférences de notifications
 - [ ] Recommandations expliquées et contenus sauvegardés dans le fil
 - [ ] Assistant : exemples de demandes, reprise après erreur

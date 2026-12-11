@@ -63,7 +63,7 @@ const ActivityHistoryWidget: React.FC = () => {
       // Recent posts
       const { data: posts } = await supabase
         .from('posts')
-        .select('id, content, created_at, user_id, profiles(name, avatar_url)')
+        .select('id, content, created_at, user_id, profiles!posts_user_id_fkey(name, avatar_url)')
         .in('user_id', scopeIds)
         .order('created_at', { ascending: false })
         .limit(15);

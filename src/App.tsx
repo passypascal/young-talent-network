@@ -12,6 +12,7 @@ import Messages from "./pages/Messages";
 import Categories from "./pages/Categories";
 import Participants from "./pages/Participants";
 import Communities from "./pages/Communities";
+import CommunityDetail from "./pages/CommunityDetail";
 import Organizations from "./pages/Organizations";
 import OrganizationProfiles from "./pages/OrganizationProfiles";
 import AptitudeTest from "./pages/AptitudeTest";
@@ -100,6 +101,7 @@ const App = () => {
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/participants" element={<Participants />} />
                 <Route path="/communities" element={<Communities />} />
+                <Route path="/communities/:id" element={<CommunityDetail />} />
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organization-profiles" element={<OrganizationProfiles />} />
                 <Route path="/test" element={<AptitudeTest />} />

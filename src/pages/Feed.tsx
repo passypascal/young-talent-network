@@ -43,7 +43,7 @@ const FeedPage: React.FC = () => {
       setCurrentUser(profile);
 
       const [postsRes, talentsRes, orgsRes] = await Promise.all([
-        supabase.from('posts').select('*, profiles (name, avatar_url)').order('created_at', { ascending: false }).limit(20),
+        supabase.from('posts').select('*, profiles!posts_user_id_fkey(name, avatar_url)').order('created_at', { ascending: false }).limit(20),
         supabase.from('profiles').select('id, name, avatar_url, user_type, sport_type, country').neq('id', user.id).limit(6),
         supabase.from('organization_profiles').select('id, company_name, logo_url, industry, headquarters').limit(4),
       ]);
@@ -57,7 +57,7 @@ const FeedPage: React.FC = () => {
   }, [navigate]);
 
   const fetchPosts = async () => {
-    const { data } = await supabase.from('posts').select('*, profiles (name, avatar_url)').order('created_at', { ascending: false }).limit(20);
+    const { data } = await supabase.from('posts').select('*, profiles!posts_user_id_fkey(name, avatar_url)').order('created_at', { ascending: false }).limit(20);
     setPosts(data || []);
   };
 

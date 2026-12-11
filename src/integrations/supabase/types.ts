@@ -544,37 +544,52 @@ export type Database = {
       }
       communities: {
         Row: {
+          country: string | null
           created_at: string
           creator_id: string
           description: string | null
           id: string
           image_url: string | null
           is_private: boolean | null
+          language: string | null
+          last_activity_at: string
           members_count: number | null
           name: string
+          rules: string | null
+          topics: string[]
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          country?: string | null
           created_at?: string
           creator_id: string
           description?: string | null
           id?: string
           image_url?: string | null
           is_private?: boolean | null
+          language?: string | null
+          last_activity_at?: string
           members_count?: number | null
           name: string
+          rules?: string | null
+          topics?: string[]
           updated_at?: string
         }
         Update: {
+          country?: string | null
           created_at?: string
           creator_id?: string
           description?: string | null
           id?: string
           image_url?: string | null
           is_private?: boolean | null
+          language?: string | null
+          last_activity_at?: string
           members_count?: number | null
           name?: string
+          rules?: string | null
+          topics?: string[]
           updated_at?: string
         }
         Relationships: [
@@ -820,6 +835,7 @@ export type Database = {
       courses: {
         Row: {
           category: string | null
+          community_id: string | null
           created_at: string
           description: string | null
           duration_hours: number | null
@@ -827,6 +843,7 @@ export type Database = {
           instructor_id: string
           level: string | null
           price: number | null
+          skills: string[]
           thumbnail_url: string | null
           title: string
           updated_at: string
@@ -834,6 +851,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           category?: string | null
+          community_id?: string | null
           created_at?: string
           description?: string | null
           duration_hours?: number | null
@@ -841,12 +859,14 @@ export type Database = {
           instructor_id: string
           level?: string | null
           price?: number | null
+          skills?: string[]
           thumbnail_url?: string | null
           title: string
           updated_at?: string
         }
         Update: {
           category?: string | null
+          community_id?: string | null
           created_at?: string
           description?: string | null
           duration_hours?: number | null
@@ -854,11 +874,19 @@ export type Database = {
           instructor_id?: string
           level?: string | null
           price?: number | null
+          skills?: string[]
           thumbnail_url?: string | null
           title?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "courses_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "courses_instructor_id_fkey"
             columns: ["instructor_id"]
@@ -927,6 +955,7 @@ export type Database = {
           attendees_count: number | null
           capacity: number | null
           category_id: string | null
+          community_id: string | null
           created_at: string
           description: string | null
           end_date: string
@@ -948,6 +977,7 @@ export type Database = {
           attendees_count?: number | null
           capacity?: number | null
           category_id?: string | null
+          community_id?: string | null
           created_at?: string
           description?: string | null
           end_date: string
@@ -968,6 +998,7 @@ export type Database = {
           attendees_count?: number | null
           capacity?: number | null
           category_id?: string | null
+          community_id?: string | null
           created_at?: string
           description?: string | null
           end_date?: string
@@ -990,6 +1021,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "yat_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
             referencedColumns: ["id"]
           },
           {
@@ -1075,6 +1113,7 @@ export type Database = {
         Row: {
           application_deadline: string | null
           benefits: string[] | null
+          community_id: string | null
           created_at: string
           description: string
           id: string
@@ -1091,6 +1130,7 @@ export type Database = {
         Insert: {
           application_deadline?: string | null
           benefits?: string[] | null
+          community_id?: string | null
           created_at?: string
           description: string
           id?: string
@@ -1106,6 +1146,7 @@ export type Database = {
         Update: {
           application_deadline?: string | null
           benefits?: string[] | null
+          community_id?: string | null
           created_at?: string
           description?: string
           id?: string
@@ -1119,6 +1160,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "job_postings_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "job_postings_organization_id_fkey"
             columns: ["organization_id"]
@@ -2001,18 +2049,24 @@ export type Database = {
       posts: {
         Row: {
           comments_count: number | null
+          community_id: string | null
           content: string
+          course_id: string | null
           created_at: string
+          event_id: string | null
           external_source_platform: string | null
           external_source_url: string | null
           id: string
           is_published: boolean
+          job_id: string | null
           likes_count: number | null
+          linked_profile_id: string | null
           media_urls: string[] | null
           scheduled_for: string | null
           share_token: string | null
           shares_count: number
           status: string
+          talent_request_id: string | null
           updated_at: string
           user_id: string
           visibility: string
@@ -2020,41 +2074,102 @@ export type Database = {
         ComputedFields: never
         Insert: {
           comments_count?: number | null
+          community_id?: string | null
           content: string
+          course_id?: string | null
           created_at?: string
+          event_id?: string | null
           external_source_platform?: string | null
           external_source_url?: string | null
           id?: string
           is_published?: boolean
+          job_id?: string | null
           likes_count?: number | null
+          linked_profile_id?: string | null
           media_urls?: string[] | null
           scheduled_for?: string | null
           share_token?: string | null
           shares_count?: number
           status?: string
+          talent_request_id?: string | null
           updated_at?: string
           user_id: string
           visibility?: string
         }
         Update: {
           comments_count?: number | null
+          community_id?: string | null
           content?: string
+          course_id?: string | null
           created_at?: string
+          event_id?: string | null
           external_source_platform?: string | null
           external_source_url?: string | null
           id?: string
           is_published?: boolean
+          job_id?: string | null
           likes_count?: number | null
+          linked_profile_id?: string | null
           media_urls?: string[] | null
           scheduled_for?: string | null
           share_token?: string | null
           shares_count?: number
           status?: string
+          talent_request_id?: string | null
           updated_at?: string
           user_id?: string
           visibility?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "posts_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "job_postings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_linked_profile_id_fkey"
+            columns: ["linked_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_linked_profile_id_fkey"
+            columns: ["linked_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_talent_request_id_fkey"
+            columns: ["talent_request_id"]
+            isOneToOne: false
+            referencedRelation: "talent_requests"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "posts_user_id_fkey"
             columns: ["user_id"]
@@ -2793,6 +2908,7 @@ export type Database = {
         Row: {
           budget: string | null
           city: string | null
+          community_id: string | null
           conditions: string | null
           contact: string | null
           country: string | null
@@ -2812,6 +2928,7 @@ export type Database = {
         Insert: {
           budget?: string | null
           city?: string | null
+          community_id?: string | null
           conditions?: string | null
           contact?: string | null
           country?: string | null
@@ -2830,6 +2947,7 @@ export type Database = {
         Update: {
           budget?: string | null
           city?: string | null
+          community_id?: string | null
           conditions?: string | null
           contact?: string | null
           country?: string | null
@@ -2845,7 +2963,15 @@ export type Database = {
           user_id?: string
           views_count?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "talent_requests_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       talent_resumes: {
         Row: {
@@ -3500,6 +3626,8 @@ export type Database = {
     }
     Functions: {
       actor_name: { Args: { _id: string }; Returns: string }
+      community_role: { Args: { _community: string }; Returns: string }
+      community_visible: { Args: { _community: string }; Returns: boolean }
       create_conversation_with_participant: {
         Args: { _other_user_id: string }
         Returns: string

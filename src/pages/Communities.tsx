@@ -17,8 +17,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useConnectedT } from '@/i18n/connected';
 import ShareMenu from '@/components/share/ShareMenu';
+import { Link } from 'react-router-dom';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { useConnectedT2 } from '@/i18n/connected2';
 
-interface Community { id: string; name: string; description: string | null; image_url: string | null; is_private: boolean | null; members_count: number | null; creator_id: string; }
+interface Community { id: string; name: string; description: string | null; image_url: string | null; is_private: boolean | null; members_count: number | null; creator_id: string; topics: string[] | null; language: string | null; country: string | null; last_activity_at: string; }
 
 const Communities: React.FC = () => {
   const tr = useConnectedT();
@@ -26,6 +30,12 @@ const Communities: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'discover';
   const q = params.get('q') || '';
+  const topic = params.get('topic') || '';
+  const lang = params.get('lang') || '';
+  const country = params.get('country') || '';
+  const sort = params.get('sort') || 'recent';
+  const t2 = useConnectedT2();
+  const ANY = '__any';
   const [userId, setUserId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', is_private: false });
@@ -36,9 +46,9 @@ const Communities: React.FC = () => {
   const setParam = (k: string, v: string) => setParams(prev => { const n = new URLSearchParams(prev); v ? n.set(k, v) : n.delete(k); return n; }, { replace: true });
 
   const communitiesQ = useQuery({
-    queryKey: ['communities', q],
+    queryKey: ['communities', q, sort],
     queryFn: async () => {
-      let req = supabase.from('communities').select('id,name,description,image_url,is_private,members_count,creator_id').order('members_count', { ascending: false }).limit(60);
+      let req = supabase.from('communities').select('id,name,description,image_url,is_private,members_count,creator_id,topics,language,country,last_activity_at').order(sort === 'members' ? 'members_count' : 'last_activity_at', { ascending: false }).limit(60);
       if (q) req = req.ilike('name', `%${q}%`);
       const { data, error } = await req;
       if (error) throw error;
@@ -87,13 +97,17 @@ const Communities: React.FC = () => {
 
   const requireAuth = () => { if (!userId) { window.location.assign('/auth'); return false; } return true; };
 
-  const all = communitiesQ.data ?? [];
+  const raw = communitiesQ.data ?? [];
+  const topicsAll = Array.from(new Set(raw.flatMap(c => c.topics ?? []))).sort();
+  const langsAll = Array.from(new Set(raw.map(c => c.language).filter(Boolean))) as string[];
+  const countriesAll = Array.from(new Set(raw.map(c => c.country).filter(Boolean))) as string[];
+  const all = raw.filter(c => (!topic || (c.topics ?? []).includes(topic)) && (!lang || c.language === lang) && (!country || c.country === country));
   const mine = all.filter(c => joinedIds.has(c.id) || c.creator_id === userId);
 
   const renderGrid = (list: Community[], empty: string) => (
     communitiesQ.isLoading ? <div className="flex justify-center py-12"><div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" /></div>
     : communitiesQ.isError ? <p className="text-center text-destructive py-12">{tr('error')}</p>
-    : list.length === 0 ? <p className="text-center text-muted-foreground py-12">{empty}</p>
+    : list.length === 0 ? <div className="text-center text-muted-foreground py-12 space-y-3"><p>{empty}</p><p className="text-sm">{t2('emptyStart')}</p><Button variant="outline" onClick={() => requireAuth() && setCreateOpen(true)}><Plus className="h-4 w-4 mr-1" />{tr('create')}</Button></div>
     : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map(c => {
           const joined = joinedIds.has(c.id);
@@ -103,12 +117,14 @@ const Communities: React.FC = () => {
                 <div className="flex items-center gap-3">
                   <Avatar className="h-12 w-12"><AvatarImage src={c.image_url ?? undefined} alt="" /><AvatarFallback>{c.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
                   <div className="min-w-0">
-                    <h3 className="font-semibold truncate flex items-center gap-1">{c.name}{c.is_private && <Lock className="h-3 w-3" aria-label={tr('private')} />}</h3>
+                    <h3 className="font-semibold truncate flex items-center gap-1"><Link to={`/communities/${c.id}`} className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">{c.name}</Link>{c.is_private && <Lock className="h-3 w-3" aria-label={tr('private')} />}</h3>
                     <p className="text-xs text-muted-foreground">{c.members_count ?? 0} {tr('members')}</p>
                   </div>
                 </div>
                 {c.description && <p className="text-sm text-muted-foreground line-clamp-3">{c.description}</p>}
+                {(c.topics?.length ?? 0) > 0 && <div className="flex flex-wrap gap-1">{c.topics!.slice(0, 4).map(tp => <Badge key={tp} variant="secondary">#{tp}</Badge>)}</div>}
                 <div className="mt-auto flex gap-2">
+                  <Button asChild variant="secondary" size="sm"><Link to={`/communities/${c.id}`}>{t2('viewCommunity')}</Link></Button>
                   {c.creator_id === userId ? null : joined
                     ? <Button variant="outline" size="sm" className="flex-1" disabled={leaveM.isPending} onClick={() => leaveM.mutate(c)}>{tr('leave')}</Button>
                     : <Button size="sm" className="flex-1" disabled={joinM.isPending} onClick={() => requireAuth() && setConfirm({ kind: 'join', community: c })}>{tr('join')}</Button>}
@@ -132,6 +148,18 @@ const Communities: React.FC = () => {
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden />
           <Input className="pl-9" placeholder={tr('search')} aria-label={tr('search')} defaultValue={q} onChange={e => setParam('q', e.target.value)} />
+        </div>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {[{ k: 'topic', v: topic, all: topicsAll, any: t2('anyTopic') }, { k: 'lang', v: lang, all: langsAll, any: t2('anyLanguage') }, { k: 'country', v: country, all: countriesAll, any: t2('anyCountry') }].map(f => (
+            <Select key={f.k} value={f.v || ANY} onValueChange={v => setParam(f.k, v === ANY ? '' : v)}>
+              <SelectTrigger className="w-44" aria-label={f.any}><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value={ANY}>{f.any}</SelectItem>{f.all.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+            </Select>
+          ))}
+          <Select value={sort} onValueChange={v => setParam('sort', v === 'recent' ? '' : v)}>
+            <SelectTrigger className="w-44" aria-label={t2('sortRecent')}><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="recent">{t2('sortRecent')}</SelectItem><SelectItem value="members">{t2('sortMembers')}</SelectItem></SelectContent>
+          </Select>
         </div>
         <Tabs value={tab} onValueChange={v => setParam('tab', v)}>
           <TabsList className="mb-4">

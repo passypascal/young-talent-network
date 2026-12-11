@@ -54,7 +54,7 @@ const Feed: React.FC = () => {
         .from('posts')
         .select(`
           *,
-          profiles (
+          profiles!posts_user_id_fkey(
             name,
             avatar_url,
             user_type

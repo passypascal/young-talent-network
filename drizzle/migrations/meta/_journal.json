@@ -8,6 +8,13 @@
       "when": 1797001575218,
       "tag": "0000_connected_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797001914973,
+      "tag": "0001_connect_services_communities",
+      "breakpoints": true
     }
   ]
 }

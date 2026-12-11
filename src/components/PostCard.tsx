@@ -15,6 +15,7 @@ import LinkPreview from './LinkPreview';
 import { PostCreationDialog } from './PostCreationDialog';
 import { Users } from 'lucide-react';
 import TranslateButton from './TranslateButton';
+import PostLinks from './PostLinks';
 
 const URL_REGEX = /(https?:\/\/[^\s<>"')]+)/gi;
 const isUrl = (s: string) => /^https?:\/\//i.test(s);
@@ -328,6 +329,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
       {rawText && (
         <div className="px-4 pb-3">
           <p className="text-[15px] whitespace-pre-wrap break-words">{renderTextWithLinks(displayText)}</p>
+          <PostLinks postId={post.id} />
           <div className="mt-1 flex items-center gap-2 flex-wrap">
             {isLong && (
               <button

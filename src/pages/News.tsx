@@ -31,7 +31,7 @@ const News: React.FC = () => {
 
   const fetchPosts = async () => {
     setLoading(true);
-    const { data } = await supabase.from('posts').select(`*, profiles (name, avatar_url, city, country, sport_type)`).order('created_at', { ascending: false }).limit(20);
+    const { data } = await supabase.from('posts').select(`*, profiles!posts_user_id_fkey(name, avatar_url, city, country, sport_type)`).order('created_at', { ascending: false }).limit(20);
     setPosts(data || []);
     setLoading(false);
   };
