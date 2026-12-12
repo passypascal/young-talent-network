@@ -69,10 +69,10 @@ export const AIAssistantChat = ({ fullPage = false }: { fullPage?: boolean }) =>
   };
   const quick = [{ key: 'navigateAction', icon: Navigation }, { key: 'profileAction', icon: UserRound }, { key: 'searchAction', icon: Search }, { key: 'postAction', icon: FilePlus }, { key: 'productAction', icon: ShoppingBag }, { key: 'eventAction', icon: Calendar }];
   const content = <div className={`flex flex-col ${fullPage ? 'h-[min(760px,calc(100dvh-9rem))] min-h-[400px]' : 'h-[min(620px,calc(100dvh-8rem))]'}`}>
-    <header className="flex items-center gap-3 p-3 border-b bg-accent">
-      <img src={avatar.url} alt="" className="h-12 w-12 rounded-full object-cover border border-border motion-safe:transition-transform" />
-      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">YAT AI Assistant</h2><p className="text-xs text-muted-foreground">{t('assistantSubtitle')}</p></div>
-      {!fullPage && <Button size="icon" variant="ghost" aria-label={t('assistantClose')} onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>}
+    <header className="flex items-center gap-3 p-3 border-b bg-gradient-to-r from-slate-950 via-indigo-950 to-cyan-950 text-white">
+      <span className="relative shrink-0"><span className="absolute -inset-1 rounded-full bg-gradient-to-tr from-cyan-400 via-fuchsia-500 to-indigo-500 opacity-80 blur-sm motion-safe:animate-pulse" aria-hidden /><img src={avatar.url} alt="" className="relative h-12 w-12 rounded-full object-cover ring-2 ring-cyan-300/70" /></span>
+      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">YAT AI Assistant</h2><p className="text-xs text-cyan-100/80">{t('assistantSubtitle')}</p></div>
+      {!fullPage && <Button size="icon" variant="ghost" className="text-white hover:bg-white/10 hover:text-white" aria-label={t('assistantClose')} onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>}
     </header>
     <ScrollArea className="flex-1 min-h-0 p-3">
       {messages.length === 0 && <div className="space-y-4 pb-3"><img src={avatar.url} alt="YAT AI" className="h-24 w-24 object-cover rounded-full mx-auto" /><p className="text-sm text-center font-medium">{t('assistantHello')}</p><div className="grid grid-cols-2 gap-2">{quick.map(q => <Button key={q.key} variant="outline" className="h-auto min-h-12 justify-start whitespace-normal text-start text-xs gap-2" onClick={() => { setInput(t(q.key)); inputRef.current?.focus(); }}><q.icon className="h-4 w-4 shrink-0 text-primary" />{t(q.key)}</Button>)}</div></div>}
@@ -100,8 +100,8 @@ export const AIAssistantChat = ({ fullPage = false }: { fullPage?: boolean }) =>
   </div>;
   return <>
     {fullPage ? content : <>
-      {!open && <Button variant="outline" size="icon" aria-label={t('assistantOpen')} title={t('assistantOpen')} onClick={() => setOpen(true)} className="fixed bottom-20 md:bottom-6 end-20 z-50 h-14 w-14 rounded-full shadow-lg p-0 overflow-hidden border-2 border-primary motion-safe:hover:scale-105"><img src={avatar.url} alt="" className="h-full w-full object-cover" /></Button>}
-      {open && <aside aria-label="YAT AI Assistant" className="fixed bottom-20 end-4 z-[60] w-[380px] max-w-[calc(100vw-2rem)] bg-card border rounded-lg shadow-2xl overflow-hidden">{content}</aside>}
+      {!open && <Button variant="outline" size="icon" aria-label={t('assistantOpen')} title={t('assistantOpen')} onClick={() => setOpen(true)} className="fixed bottom-20 md:bottom-6 end-20 z-50 h-14 w-14 rounded-full p-0 overflow-hidden border-2 border-cyan-300 shadow-[0_0_18px_4px_rgba(34,211,238,0.55)] motion-safe:hover:scale-105"><img src={avatar.url} alt="" className="h-full w-full object-cover" /></Button>}
+      {open && <aside aria-label="YAT AI Assistant" className="fixed bottom-20 end-4 z-[60] w-[380px] max-w-[calc(100vw-2rem)] bg-card border border-cyan-400/40 rounded-lg shadow-[0_0_30px_rgba(99,102,241,0.35)] overflow-hidden">{content}</aside>}
     </>}
     {postDraft !== null && <PostCreationDialog open onOpenChange={value => !value && setPostDraft(null)} initialContent={postDraft} onPostCreated={() => setPostDraft(null)} />}
   </>;

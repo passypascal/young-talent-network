@@ -73,6 +73,7 @@ export default function SuperAdminPanel() {
 
   const save = async () => {
     if (!edit) return;
+    if (!confirm(isNew ? 'Confirmer la création de cet élément ?' : `Confirmer la modification de « ${edit[section.titleField] ?? edit.id} » ?`)) return;
     setSaving(true);
     const source = isNew ? {} : rows.find(r => r.id === edit.id) || {};
     const payload: Row = {};

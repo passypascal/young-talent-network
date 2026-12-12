@@ -6,7 +6,7 @@ import { useConnectedT } from '@/i18n/connected';
 import AdBanner from '@/components/AdBanner';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, Plus, Star, MapPin, ShoppingBag, Heart, MessageSquare, Eye, Upload, X, Image, Film, FileText, Loader2, Trash2, Package, Tag, CheckCircle2, XCircle } from 'lucide-react';
+import { Search, Plus, Star, MapPin, ShoppingBag, Heart, MessageSquare, Eye, Upload, X, Image, Film, FileText, Loader2, Trash2, Package, Tag, CheckCircle2, XCircle, BadgeCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -411,6 +411,14 @@ const Marketplace: React.FC = () => {
         </div>
       </div>
 
+      {(() => { const official = listings.filter(i => i.publication_identity === 'yat'); const certified = params.get('identity') === 'yat'; return <section className="max-w-5xl mx-auto px-4 pt-4" aria-label={tr('officialShop')}>
+        <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+          <h2 className="text-base font-bold flex items-center gap-2"><BadgeCheck className="h-5 w-5 text-primary" />{tr('officialShop')}</h2>
+          <Button size="sm" variant={certified ? 'default' : 'outline'} aria-pressed={certified} onClick={() => { const next = new URLSearchParams(params); certified ? next.delete('identity') : next.set('identity', 'yat'); setParams(next, { replace: true }); }} className="gap-1.5"><BadgeCheck className="h-4 w-4" />{tr('certifiedFilter')}</Button>
+        </div>
+        {official.length ? <div className="flex gap-3 overflow-x-auto pb-2">{official.slice(0, 8).map(item => <Link key={item.id} to={`/marketplace?identity=yat`} className="w-40 shrink-0 rounded-lg border bg-card overflow-hidden hover:border-primary"><div className="aspect-square bg-muted">{getMediaPreview(item.media_urls)}</div><div className="p-2"><p className="text-sm font-medium line-clamp-1">{item.title}</p><p className="text-sm font-bold text-primary">{item.price ?? ''}</p></div></Link>)}</div>
+          : <p className="text-sm text-muted-foreground rounded-lg border border-dashed p-4">{tr('officialEmpty')}{staff.isAdmin && <> <Link className="text-primary underline" to="/marketplace?official=1">{tr('officialCreate')}</Link></>}</p>}
+      </section>; })()}
       {staff.isAdmin && staff.userId && <div className="max-w-5xl mx-auto px-4"><MemberShop userId={staff.userId} identity="yat" /></div>}
       {/* Filters */}
       <div className="px-4 py-4 border-b border-border">
