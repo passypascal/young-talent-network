@@ -4,6 +4,7 @@ import { Button } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from './ui/dropdown-menu';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export const TRANSLATE_LANGUAGES = [
   { code: 'auto', label: 'Auto-détection', flag: '🌐' },
@@ -28,6 +29,7 @@ interface Props {
 const TranslateButton: React.FC<Props> = ({ text, onTranslated, currentLang, size = 'xs', variant = 'ghost', label }) => {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const translate = async (target: string) => {
     if (loading || !text?.trim()) return;
@@ -48,10 +50,11 @@ const TranslateButton: React.FC<Props> = ({ text, onTranslated, currentLang, siz
         body: JSON.stringify({ text, target }),
       });
       const json = await resp.json();
-      if (!resp.ok) throw new Error(json.error || 'Erreur traduction');
+      if (!resp.ok) throw new Error(json.error || 'Translation failed');
       onTranslated(json.translated, target);
     } catch (e: any) {
-      toast({ title: 'Traduction échouée', description: e.message, variant: 'destructive' });
+      console.error('Translation failed', e);
+      toast({ title: t('feed.translationFailed'), description: t('common.loadErrorDescription'), variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -67,16 +70,16 @@ const TranslateButton: React.FC<Props> = ({ text, onTranslated, currentLang, siz
           disabled={loading}
         >
           {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Languages className="h-3 w-3" />}
-          {label || (currentLang ? 'Traduit' : 'Traduire')}
+          {label || (currentLang ? t('feed.translated') : t('feed.translate'))}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuLabel className="text-xs">Traduire vers</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs">{t('feed.translateTo')}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {TRANSLATE_LANGUAGES.map(l => (
           <DropdownMenuItem key={l.code} onClick={() => translate(l.code)} className="text-sm">
             <span className="mr-2">{l.flag}</span>
-            <span className="flex-1">{l.label}</span>
+            <span className="flex-1">{l.code === 'auto' ? t('feed.autoDetect') : l.label}</span>
             {currentLang === l.code && <Check className="h-3 w-3 text-primary" />}
           </DropdownMenuItem>
         ))}
@@ -84,7 +87,7 @@ const TranslateButton: React.FC<Props> = ({ text, onTranslated, currentLang, siz
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => onTranslated(null, null)} className="text-sm text-muted-foreground">
-              Voir l'original
+              {t('feed.viewOriginal')}
             </DropdownMenuItem>
           </>
         )}

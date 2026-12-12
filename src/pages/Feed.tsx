@@ -125,7 +125,7 @@ const FeedPage: React.FC = () => {
             <Avatar className="h-16 w-16 border-2 border-white/30"><AvatarImage src={currentUser?.avatar_url} /><AvatarFallback className="bg-white/20 text-white text-xl">{currentUser?.name?.[0] || 'U'}</AvatarFallback></Avatar>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold">{t('feed.welcome', { name: currentUser?.name || 'User' })}</h1>
+                <h1 className="text-2xl font-bold">{t('feed.welcome', { name: currentUser?.name || t('activity.member') })}</h1>
                 <Badge className="bg-white/20 text-white border-0 text-xs">{getUserTypeLabel(userType)}</Badge>
               </div>
               <p className="text-white/80 text-sm">{getSubtitle()}</p>
@@ -159,7 +159,7 @@ const FeedPage: React.FC = () => {
                     <div className="flex items-center gap-3">
                       <Avatar className="h-10 w-10"><AvatarImage src={currentUser?.avatar_url} /><AvatarFallback>{currentUser?.name?.[0] || 'U'}</AvatarFallback></Avatar>
                       <PostCreationDialog
-                        trigger={<Button variant="outline" className="w-full justify-start text-muted-foreground font-normal rounded-full h-10 hover:bg-muted">{t('feed.whatsNew', { name: currentUser?.name?.split(' ')[0] || '' })}</Button>}
+                        trigger={<Button variant="outline" className="w-full justify-start text-muted-foreground font-normal rounded-full h-10 hover:bg-muted">{t('feed.whatsNew', { name: currentUser?.name?.split(' ')[0] || t('activity.member') })}</Button>}
                         onPostCreated={fetchPosts} userAvatar={currentUser?.avatar_url} userName={currentUser?.name}
                       />
                     </div>

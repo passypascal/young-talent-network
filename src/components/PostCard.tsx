@@ -18,6 +18,10 @@ import { PostCreationDialog } from './PostCreationDialog';
 import { Users } from 'lucide-react';
 import TranslateButton from './TranslateButton';
 import PostLinks from './PostLinks';
+import { useLanguage } from '@/i18n/LanguageContext';
+import { ar, enUS, es, fr, pt, ru } from 'date-fns/locale';
+
+const postDateLocales = { en: enUS, fr, ru, es, ar, pt };
 
 const URL_REGEX = /(https?:\/\/[^\s<>"')]+)/gi;
 const isUrl = (s: string) => /^https?:\/\//i.test(s);
@@ -70,6 +74,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
   const navigate = useNavigate();
   const { isAdmin } = useStaffPermissions();
   const tr = useConnectedT();
+  const { t, language } = useLanguage();
   const authorId = post.author.id || post.user_id;
   const goToProfile = () => {
     if (!authorId) return;
@@ -96,15 +101,15 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
   const postUrl = `${window.location.origin}/feed?post=${post.id}`;
 
   const deletePost = async () => {
-    if (!confirm('Supprimer cette publication ?')) return;
+    if (!confirm(t('feed.confirmDelete'))) return;
     const { error } = await supabase.from('posts').delete().eq('id', post.id);
     if (error) { toast({ title: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Publication supprimée' });
+    toast({ title: t('feed.deleted') });
     onUpdate?.();
   };
 
   const reportPost = async () => {
-    const reason = window.prompt('Pourquoi signalez-vous ce contenu ?');
+    const reason = window.prompt(t('feed.reportReason'));
     if (!reason || !reason.trim()) return;
     try {
       await supabase.functions.invoke('moderate-content', {
@@ -116,12 +121,12 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
           manual_reason: reason.trim(),
         },
       });
-      toast({ title: 'Merci, votre signalement a été envoyé aux modérateurs' });
+      toast({ title: t('feed.reportSent') });
     } catch (e: any) {
-      toast({ title: 'Échec du signalement', description: e.message, variant: 'destructive' });
+      toast({ title: t('feed.reportFailed'), description: t('common.loadErrorDescription'), variant: 'destructive' });
     }
   };
-  const copyLink = async () => { try { await navigator.clipboard.writeText(postUrl); toast({ title: 'Lien copié' }); } catch { toast({ title: 'Impossible de copier', variant: 'destructive' }); } };
+  const copyLink = async () => { try { await navigator.clipboard.writeText(postUrl); toast({ title: t('feed.linkCopied') }); } catch { toast({ title: t('feed.copyFailed'), variant: 'destructive' }); } };
 
 
   useEffect(() => {
@@ -185,7 +190,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
   const handleLike = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      toast({ title: "Please log in to like posts", variant: "destructive" });
+      toast({ title: t('feed.likeLogin'), variant: "destructive" });
       return;
     }
 
@@ -204,7 +209,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
       console.error('Error toggling like:', error);
       setIsLiked(wasLiked);
       setLikesCount(prev => prev + (wasLiked ? 1 : -1));
-      toast({ title: "Failed to update like", variant: "destructive" });
+      toast({ title: t('feed.likeFailed'), variant: "destructive" });
     }
   };
 
@@ -229,7 +234,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      toast({ title: "Please log in to comment", variant: "destructive" });
+      toast({ title: t('feed.commentLogin'), variant: "destructive" });
       return;
     }
 
@@ -244,10 +249,10 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
       setNewComment('');
       fetchComments();
       onUpdate?.();
-      toast({ title: "Comment added!" });
+      toast({ title: t('feed.commentAdded') });
     } catch (error) {
       console.error('Error adding comment:', error);
-      toast({ title: "Failed to add comment", variant: "destructive" });
+      toast({ title: t('feed.commentFailed'), variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }
@@ -272,7 +277,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
       <div className="p-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center">
-            <button onClick={goToProfile} className="shrink-0" aria-label={`Voir le profil de ${post.publication_identity === 'yat' ? tr('yatIdentity') : post.publication_identity === 'admin' ? tr('adminIdentity') : post.author.name}`}>
+            <button onClick={goToProfile} className="shrink-0" aria-label={t('feed.viewProfile', { name: post.publication_identity === 'yat' ? tr('yatIdentity') : post.publication_identity === 'admin' ? tr('adminIdentity') : post.author.name })}>
               <Avatar className="h-10 w-10 cursor-pointer hover:ring-2 hover:ring-primary/40 transition">
                 <AvatarImage src={post.author.avatar} alt={post.publication_identity === 'yat' ? tr('yatIdentity') : post.publication_identity === 'admin' ? tr('adminIdentity') : post.author.name} />
                 <AvatarFallback>{post.author.name.charAt(0)}</AvatarFallback>
@@ -288,7 +293,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                   {format(postDate, 'd MMM yyyy, HH:mm')}
                 </span>
                 <span>·</span>
-                <span>{formatDistanceToNow(postDate, { addSuffix: true })}</span>
+                <span>{formatDistanceToNow(postDate, { addSuffix: true, locale: postDateLocales[language] })}</span>
                 {locationText && (
                   <>
                     <span>·</span>
@@ -309,12 +314,12 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {currentUserId && (currentUserId === (post.user_id || post.author.id) || isAdmin) && (
-                <DropdownMenuItem onClick={() => setEditOpen(true)}><Edit3 className="h-4 w-4 mr-2" />Modifier</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setEditOpen(true)}><Edit3 className="h-4 w-4 mr-2" />{t('common.edit')}</DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={copyLink}><Copy className="h-4 w-4 mr-2" />Copier le lien</DropdownMenuItem>
-              <DropdownMenuItem onClick={reportPost}><Flag className="h-4 w-4 mr-2" />Signaler</DropdownMenuItem>
+              <DropdownMenuItem onClick={copyLink}><Copy className="h-4 w-4 mr-2" />{t('feed.copyLink')}</DropdownMenuItem>
+              <DropdownMenuItem onClick={reportPost}><Flag className="h-4 w-4 mr-2" />{t('feed.report')}</DropdownMenuItem>
               {currentUserId && (currentUserId === (post.user_id || post.author.id) || isAdmin) && (
-                <DropdownMenuItem onClick={deletePost} className="text-destructive"><Trash2 className="h-4 w-4 mr-2" />Supprimer</DropdownMenuItem>
+                <DropdownMenuItem onClick={deletePost} className="text-destructive"><Trash2 className="h-4 w-4 mr-2" />{t('common.delete')}</DropdownMenuItem>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -341,7 +346,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                 onClick={() => setExpanded(e => !e)}
                 className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
               >
-                {expanded ? 'Voir moins' : 'Voir plus'}
+                {expanded ? t('feed.showLess') : t('feed.showMore')}
                 <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
               </button>
             )}
@@ -351,7 +356,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
               onTranslated={(t, lang) => setTranslation(t && lang ? { text: t, lang } : null)}
             />
             {translation && (
-              <span className="text-[10px] text-muted-foreground italic">Traduit par IA</span>
+              <span className="text-[10px] text-muted-foreground italic">{t('feed.translatedByAi')}</span>
             )}
           </div>
         </div>
@@ -387,7 +392,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
             <span className="capitalize font-medium">
               {post.external_source_platform || 'source'}
             </span>
-            <span>• Importé depuis l'extérieur</span>
+            <span>• {t('feed.importedExternal')}</span>
           </a>
         </div>
       )}
@@ -402,8 +407,8 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
         </div>
         
         <div className="flex space-x-3">
-          <span>{commentsCount} comments</span>
-          <span>{sharesCount} shares</span>
+          <span>{commentsCount} {t('feed.comments')}</span>
+          <span>{sharesCount} {t('feed.shares')}</span>
         </div>
       </div>
       
@@ -411,22 +416,22 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
       <div className="px-4 py-1 flex justify-between">
         <Button variant="ghost" size="sm" className="flex-1 text-sm" onClick={handleLike}>
           <ThumbsUp className={`h-5 w-5 mr-2 ${isLiked ? 'fill-primary text-primary' : ''}`} />
-          Like
+          {t('feed.like')}
         </Button>
         <Button variant="ghost" size="sm" className="flex-1 text-sm" onClick={() => setShowComments(!showComments)}>
           <MessageSquare className="h-5 w-5 mr-2" />
-          Comment
+          {t('feed.comment')}
         </Button>
-        <ShareToFriendsDialog url={postUrl} title={post.author.name + ' sur YAT'} description={rawText.slice(0, 200)} onShared={() => recordShare('messaging')}>
+        <ShareToFriendsDialog url={postUrl} title={`${post.author.name} · YAT`} description={rawText.slice(0, 200)} onShared={() => recordShare('messaging')}>
           <Button variant="ghost" size="sm" className="flex-1 text-sm">
             <Users className="h-5 w-5 mr-2" />
-            Amis
+            {t('feed.friends')}
           </Button>
         </ShareToFriendsDialog>
-        <ShareMenu url={postUrl} title={post.author.name + ' sur YAT'}>
+        <ShareMenu url={postUrl} title={`${post.author.name} · YAT`}>
           <Button variant="ghost" size="sm" className="flex-1 text-sm" onClick={() => recordShare('external')}>
             <Share className="h-5 w-5 mr-2" />
-            Share
+            {t('feed.share')}
           </Button>
         </ShareMenu>
       </div>
@@ -448,14 +453,14 @@ const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
           ))}
           <div className="flex gap-2 mt-3">
             <Textarea
-              placeholder="Write a comment..."
+              placeholder={t('feed.commentPlaceholder')}
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               className="min-h-[60px]"
               disabled={isSubmitting}
             />
             <Button onClick={handleComment} disabled={isSubmitting || !newComment.trim()}>
-              Post
+              {t('feed.publish')}
             </Button>
           </div>
         </div>

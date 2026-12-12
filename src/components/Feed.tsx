@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
 import FeedLevelBar from './FeedLevelBar';
 import AdBanner from './AdBanner';
+import { useLanguage } from '@/i18n/LanguageContext';
 
   interface Post {
     publication_identity?: string;
@@ -28,6 +29,7 @@ import AdBanner from './AdBanner';
   }
 
 const Feed: React.FC = () => {
+  const { t } = useLanguage();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -94,7 +96,7 @@ const Feed: React.FC = () => {
           <PostCreationDialog
             trigger={
               <Button variant="outline" className="w-full justify-start text-muted-foreground font-normal rounded-full h-10 hover:bg-muted">
-                What's on your mind?
+                {t('post.placeholder')}
               </Button>
             }
             onPostCreated={fetchPosts}

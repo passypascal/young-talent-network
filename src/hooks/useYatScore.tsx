@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface YatScoreBreakdownItem { score: number; max: number; label: string; value: string }
 export interface YatScoreTip { tip: string; gain: number; action_link?: string }
@@ -15,6 +16,7 @@ export interface YatScoreData {
 }
 
 export function useYatScore(userId?: string) {
+  const { language } = useLanguage();
   const [data, setData] = useState<YatScoreData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +43,9 @@ export function useYatScore(userId?: string) {
         return;
       }
 
-      const path = userId ? `yat-score?user_id=${encodeURIComponent(userId)}` : 'yat-score';
+      const parameters = new URLSearchParams({ lang: language });
+      if (userId) parameters.set('user_id', userId);
+      const path = `yat-score?${parameters.toString()}`;
       const { data: response, error: invokeError } = await supabase.functions.invoke(path, { headers: { Authorization: `Bearer ${accessToken}` } });
       if (invokeError) throw invokeError;
       if (response?.error) throw new Error(response.error);
@@ -55,8 +59,12 @@ export function useYatScore(userId?: string) {
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, language]);
 
-  useEffect(() => { void fetchScore(); }, [fetchScore]);
+  useEffect(() => {
+    void fetchScore();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => void fetchScore());
+    return () => subscription.unsubscribe();
+  }, [fetchScore]);
   return { data, loading, error, requiresAuth, refresh: fetchScore };
 }
