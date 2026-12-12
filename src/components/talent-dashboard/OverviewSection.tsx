@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Briefcase, GraduationCap, Radio, Tv, Calendar, Map, Coins, ShoppingBag, Globe, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useDashboardT } from '@/i18n/dashboard';
 
 interface Presence { id: string; section: string; is_active: boolean; visibility: string }
 
@@ -24,6 +25,7 @@ const SECTIONS = [
 const OverviewSection: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { td } = useDashboardT();
   const [presence, setPresence] = useState<Presence[]>([]);
 
   useEffect(() => {
@@ -40,7 +42,7 @@ const OverviewSection: React.FC = () => {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Vue d'ensemble de mes profils YAT</CardTitle>
+        <CardTitle className="text-base">{td('overviewTitle')}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

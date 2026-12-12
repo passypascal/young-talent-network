@@ -1,12 +1,10 @@
-# Roadmap — fiabilité, langues et navigation YAT
+# Roadmap — profil validé et Talent Dashboard
 
 ## Demande en cours
-- [x] Diagnostiquer et corriger les chargements de /communities, /events, /marketplace, l’Historique d’activité du fil et le panneau latéral de /assistant.
-- [x] Garantir sur ces écrans quatre états explicites : chargement, résultats, vide, erreur avec « Réessayer ».
-- [x] Remplacer les compteurs indéterminés de /work et /learning par des données réelles, zéro ou « indisponible », avec des états vides adaptés au rôle.
-- [x] Harmoniser les langues sur les pages touchées, l’authentification, les menus, erreurs, notifications et chargements, y compris le chargement Telegram.
-- [x] Regrouper les rubriques secondaires dans « Explorer / Services » repliable et distinguer YAT Marketplace de Talent Marketplace.
-- [x] Vérifier les parcours principaux, exécuter les tests ciblés et contrôler le build.
+- [x] Talent Dashboard sur données réelles (candidatures, formations, événements, directs, vidéos, agents) avec onglets Vérification et Réglages.
+- [x] Réglages déplacés du profil vers le Talent Dashboard ; le profil affiche les informations validées par l'équipe.
+- [x] Badge vérifié affiché sur le profil et le profil public.
+- [ ] Enregistrement de la disponibilité depuis le tableau de bord : non essayé sur le compte réel pour ne pas modifier ses données.
 
 ## Configuration externe restante
 - [ ] Autoriser le domaine public utilisé dans les réglages du bot Telegram : Telegram répond actuellement « Bot domain invalid » sur le preview. Cette configuration n’est pas accessible depuis le code du projet.

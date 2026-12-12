@@ -12,3 +12,5 @@
 - The companion proposes allowlisted actions without privileged database access; profile commands are restricted to the signed-in user's safe fields and require explicit UI confirmation.
 - Member shops reuse marketplace ownership; administration manages shops without impersonating member sessions or creating authentication accounts.
 - Administrative profile editing uses explicit public-field queries and existing RLS, never member credentials; media uploads stay within the acting account's storage path.
+- Talent Dashboard reads the member's own rows through src/hooks/useTalentDashboard.ts and takes its strings from src/i18n/dashboard.ts; its sections never hold sample data. Why: the dashboard must only show real activity.
+- What a profile shows as validated is decided by src/lib/verificationStatus.ts (tested) from granted profile_badges, never from a request's status. Why: a pending or withdrawn verification must not look confirmed.

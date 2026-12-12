@@ -1,3 +1,4 @@
+import { VerificationBadges } from '@/components/VerificationBadges';
 import MemberShop from '@/components/admin/MemberShop';
 import React, { useState, useEffect } from 'react';
 import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
@@ -187,6 +188,7 @@ const TalentPublicProfile: React.FC = () => {
               <div className="flex-1 pt-12 md:pt-0">
                 <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
                   <h1 className="text-2xl font-bold text-foreground">{profile.name}</h1>
+                  {id && <VerificationBadges userId={id} size="md" />}
                   {Number(profile.platform_rating) > 0 && (
                     <div className="flex items-center gap-1.5">
                       <StarRating value={Math.round(Number(profile.platform_rating))} readonly />

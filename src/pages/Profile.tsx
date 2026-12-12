@@ -6,10 +6,13 @@ import { user } from '@/components/profile/ProfileData';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Camera, MapPin, Briefcase, Globe, LayoutDashboard, Radio, Tv, Calendar, GraduationCap, Map, Coins, FileText, Users, Trophy, Plus, Image, ShoppingBag, Award, History } from 'lucide-react';
+import { ArrowLeft, Camera, MapPin, Briefcase, Globe, LayoutDashboard, Radio, Tv, Calendar, GraduationCap, Map, Coins, FileText, Users, Trophy, Plus, Image, ShoppingBag, Award, History, Settings } from 'lucide-react';
 import { ProfileSkills } from '@/components/profile/ProfileSkills';
 import { ProfileInterests } from '@/components/profile/ProfileInterests';
-import { ProfileSettings } from '@/components/profile/ProfileSettings';
+import ValidatedInfoCard from '@/components/profile/ValidatedInfoCard';
+import { VerificationBadges } from '@/components/VerificationBadges';
+import { useDashboardT } from '@/i18n/dashboard';
+import { Link } from 'react-router-dom';
 import { useUserLevel } from '@/hooks/useUserLevel';
 import { UserLevelBadge } from '@/components/profile/UserLevelBadge';
 import ProfileSources from '@/components/profile/ProfileSources';
@@ -40,6 +43,7 @@ interface TalentPresence {
 const Profile: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { td, formatDate } = useDashboardT();
   const [profile, setProfile] = useState<any>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -197,6 +201,7 @@ const Profile: React.FC = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <h1 className="text-2xl font-bold">{displayProfile.name}</h1>
+                    {userId && <VerificationBadges userId={userId} size="md" />}
                     {levelData && <UserLevelBadge levelData={levelData} compact />}
                   </div>
                   <div className="flex items-center gap-2 mt-1">
@@ -270,6 +275,7 @@ const Profile: React.FC = () => {
         </div>
         <div className="lg:col-span-3 space-y-6">
           {userId && <MemberShop userId={userId} />}
+          {userId && <ValidatedInfoCard userId={userId} />}
           {userId && <Talent360Tab userId={userId} profile={displayProfile} onProfileUpdate={(u) => setProfile((p: any) => ({ ...p, ...u }))} />}
 
 
@@ -281,7 +287,7 @@ const Profile: React.FC = () => {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Award className="h-4 w-4" /> Бейджи
+                  <Award className="h-4 w-4" /> {td('badgesTitle')}
                   <Badge variant="secondary">{userBadges.length}</Badge>
                 </CardTitle>
               </CardHeader>
@@ -292,7 +298,7 @@ const Profile: React.FC = () => {
                       <span className="text-2xl mb-1">{b.icon || '🏅'}</span>
                       <p className="font-semibold text-xs">{b.badge_name}</p>
                       {b.description && <p className="text-[10px] text-muted-foreground">{b.description}</p>}
-                      <p className="text-[10px] text-muted-foreground mt-1">{new Date(b.earned_at).toLocaleDateString('fr-FR')}</p>
+                      <p className="text-[10px] text-muted-foreground mt-1">{formatDate(b.earned_at)}</p>
                     </div>
                   ))}
                 </div>
@@ -304,7 +310,7 @@ const Profile: React.FC = () => {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <History className="h-4 w-4" /> История YAT Coin
+                <History className="h-4 w-4" /> {td('coinHistory')}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -316,20 +322,20 @@ const Profile: React.FC = () => {
                         <span className={tx.reason === 'post' ? 'text-blue-500' : 'text-pink-500'}>
                           {tx.reason === 'post' ? '📝' : '❤️'}
                         </span>
-                        <span className="capitalize">{tx.reason === 'post' ? 'Публикация' : 'Лайк'}</span>
+                        <span className="capitalize">{tx.reason === 'post' ? td('coinPost') : td('coinLike')}</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-xs text-muted-foreground">+{tx.xp_earned} XP</span>
                         <span className="font-semibold text-yellow-500 flex items-center gap-1">
                           <Coins className="h-3 w-3" /> +{Number(tx.amount).toFixed(4)}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">{new Date(tx.created_at).toLocaleDateString('fr-FR')}</span>
+                        <span className="text-[10px] text-muted-foreground">{formatDate(tx.created_at)}</span>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">Ещё нет начислений. Создавайте посты и получайте лайки!</p>
+                <p className="text-sm text-muted-foreground">{td('coinEmpty')}</p>
               )}
             </CardContent>
           </Card>
@@ -376,7 +382,7 @@ const Profile: React.FC = () => {
                         {a.level && <Badge variant="outline" className="text-[10px]">{a.level}</Badge>}
                       </div>
                       {a.description && <p className="text-xs text-muted-foreground mt-1">{a.description}</p>}
-                      {a.date && <p className="text-[10px] text-muted-foreground mt-1">{new Date(a.date).toLocaleDateString('fr-FR')}</p>}
+                      {a.date && <p className="text-[10px] text-muted-foreground mt-1">{formatDate(a.date)}</p>}
                     </div>
                   ))}
                 </div>
@@ -428,9 +434,15 @@ const Profile: React.FC = () => {
           </div>
 
           <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">{t('settings.profile')}</CardTitle></CardHeader>
-            <CardContent>
-              <ProfileSettings profile={displayProfile} onUpdate={(updates) => setProfile((prev: any) => ({ ...prev, ...updates }))} />
+            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <Settings className="mt-0.5 h-5 w-5 text-primary" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-medium">{td('settingsMoved')}</p>
+                  <p className="text-xs text-muted-foreground">{td('settingsMovedDesc')}</p>
+                </div>
+              </div>
+              <Button asChild variant="outline" size="sm"><Link to="/talent-dashboard?tab=settings">{td('openSettings')}</Link></Button>
             </CardContent>
           </Card>
         </div>
