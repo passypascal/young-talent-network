@@ -1,3 +1,4 @@
+import { AdBanner } from '@/components/AdBanner';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -352,6 +353,7 @@ const TalentMarketplace: React.FC = () => {
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-7xl">
+      <AdBanner placement="banner" className="mx-4 my-3" />
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">

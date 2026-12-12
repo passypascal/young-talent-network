@@ -1,3 +1,4 @@
+import { AdBanner } from '@/components/AdBanner';
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -177,6 +178,7 @@ const Communities: React.FC = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      <AdBanner placement="banner" className="mx-4 my-3" />
       <div className="max-w-6xl mx-auto px-4 pt-20 pb-24">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h1 className="text-2xl font-bold flex items-center gap-2"><Users className="h-6 w-6" aria-hidden />{tr('communities')}</h1>

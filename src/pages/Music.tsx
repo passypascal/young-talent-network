@@ -1,3 +1,4 @@
+import { AdBanner } from '@/components/AdBanner';
 import React, { useEffect, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ const Music: React.FC = () => {
   const [tab, setTab] = useState('discover');
   return (
     <div className="min-h-screen bg-background pb-32 md:pb-24">
+      <AdBanner placement="banner" className="mx-4 my-3" />
       <div className="bg-gradient-to-r from-purple-600 via-pink-500 to-orange-500 text-white">
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center gap-3">

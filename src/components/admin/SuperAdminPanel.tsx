@@ -34,7 +34,8 @@ const READONLY = new Set(['id', 'created_at', 'updated_at']);
 type Row = Record<string, any>;
 
 export default function SuperAdminPanel() {
-  const [table, setTable] = useState(SECTIONS[0].table);
+  const initialParams = new URLSearchParams(window.location.search);
+  const [table, setTable] = useState(() => SECTIONS.some(x => x.table === initialParams.get('section')) ? initialParams.get('section')! : SECTIONS[0].table);
   const section = SECTIONS.find(s => s.table === table)!;
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
@@ -59,6 +60,7 @@ export default function SuperAdminPanel() {
   const openNew = () => {
     const template: Row = {};
     Object.keys(rows[0] || { [section.titleField]: '' }).forEach(k => { if (!READONLY.has(k)) template[k] = null; });
+    if (table === 'advertisements') { template.placement = initialParams.get('placement') || 'banner'; template.is_active = true; }
     setEdit(template); setIsNew(true);
   };
 

@@ -1,3 +1,4 @@
+import { AdBanner } from '@/components/AdBanner';
 import ContentIdentitySelector from '@/components/admin/ContentIdentitySelector';
 import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
 import { useStaffPermissions } from '@/hooks/useStaffPermissions';
@@ -264,6 +265,7 @@ const Events: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <AdBanner placement="banner" className="mx-4 my-3" />
       <div className="bg-muted/50 border-b border-border">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between mb-3">
