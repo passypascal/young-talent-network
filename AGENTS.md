@@ -14,3 +14,4 @@
 - Administrative profile editing uses explicit public-field queries and existing RLS, never member credentials; media uploads stay within the acting account's storage path.
 - Talent Dashboard reads the member's own rows through src/hooks/useTalentDashboard.ts and takes its strings from src/i18n/dashboard.ts; its sections never hold sample data. Why: the dashboard must only show real activity.
 - What a profile shows as validated is decided by src/lib/verificationStatus.ts (tested) from granted profile_badges, never from a request's status. Why: a pending or withdrawn verification must not look confirmed.
+- YAT Coin is a demonstration only: its rules and fictional dataset live in src/lib/coinDemo.ts (tested), the wallet is in-memory (src/hooks/useCoinDemo.ts), strings in src/i18n/coin.ts, and every screen renders DemoBanner. No table, payment or edge function backs it. Why: real transactions need per-country legal, financial, tax and payment approvals first.

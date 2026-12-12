@@ -26,6 +26,7 @@ import Authentication from "./pages/Authentication";
 import ResetPassword from "./pages/ResetPassword";
 import TalentsAroundMe from "./pages/TalentsAroundMe";
 import YatCoin from "./pages/YatCoin";
+import YatCoinDetail from "./pages/YatCoinDetail";
 import YatKarta from "./pages/YatKarta";
 import TalentDashboard from "./pages/TalentDashboard";
 import TalentPublicProfile from "./pages/TalentPublicProfile";
@@ -115,6 +116,7 @@ const App = () => {
                 <Route path="/learning" element={<Learning />} />
                 <Route path="/talents-around-me" element={<TalentsAroundMe />} />
                 <Route path="/yat-coin" element={<YatCoin />} />
+                <Route path="/yat-coin/:symbol" element={<YatCoinDetail />} />
                 <Route path="/karta" element={<YatKarta />} />
                 <Route path="/talent-dashboard" element={<TalentDashboard />} />
                 <Route path="/talent/:id" element={<TalentPublicProfile />} />

@@ -1,6 +1,15 @@
-# Roadmap — profil validé et Talent Dashboard
+# Roadmap — YAT Coin, bourse mondiale de talents (démonstration)
 
 ## Demande en cours
+- [x] Marché fictif des Talent Coins avec filtres domaine, pays, type d'organisation.
+- [x] Page de chaque coin : cours, évolution, offre, volume, risques, projets, rapports.
+- [x] Simulations : achat à l'émission, achat, revente, échange entre coins, distribution.
+- [x] Portefeuille de démonstration et dépenses de promotion en YAT Coin.
+- [x] Frais, méthode de distribution, marchés et validations à obtenir.
+- [x] Files de vérification pour l'administration (éléments fictifs).
+- [ ] Activation de transactions réelles : bloquée par les validations juridiques, financières, fiscales, de paiement et de protection des investisseurs dans chaque pays, et par le choix de partenaires agréés.
+
+## Demande précédente — profil validé et Talent Dashboard
 - [x] Talent Dashboard sur données réelles (candidatures, formations, événements, directs, vidéos, agents) avec onglets Vérification et Réglages.
 - [x] Réglages déplacés du profil vers le Talent Dashboard ; le profil affiche les informations validées par l'équipe.
 - [x] Badge vérifié affiché sur le profil et le profil public.
