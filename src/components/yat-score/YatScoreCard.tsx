@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Trophy, Sparkles, ArrowRight, Loader2, RefreshCw, TrendingUp, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useYatScore } from '@/hooks/useYatScore';
+import DataState from '@/components/DataState';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface Props {
   userId?: string;
@@ -14,16 +16,25 @@ interface Props {
 
 export const YatScoreCard = ({ userId, compact, showAnalyzeButton = true }: Props) => {
   const navigate = useNavigate();
-  const { data, loading, refresh } = useYatScore(userId);
+  const { data, loading, error, requiresAuth, refresh } = useYatScore(userId);
+  const { t } = useLanguage();
 
   if (loading && !data) {
+    return <Card className="p-4"><DataState loading className="min-h-[120px] py-4" /></Card>;
+  }
+  if (error) {
+    return <Card className="p-4"><DataState error={error} onRetry={() => void refresh()} className="py-4" /></Card>;
+  }
+  if (requiresAuth) {
     return (
-      <Card className="p-4 flex items-center justify-center min-h-[120px]">
-        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+      <Card className="p-4">
+        <DataState empty emptyTitle={t('score.signInTitle')} emptyDescription={t('score.signInDescription')} action={<Button size="sm" onClick={() => navigate('/auth')}>{t('activity.signIn')}</Button>} className="py-4" />
       </Card>
     );
   }
-  if (!data) return null;
+  if (!data) {
+    return <Card className="p-4"><DataState empty emptyTitle={t('common.unavailable')} action={<Button size="sm" variant="outline" onClick={() => void refresh()}>{t('common.retry')}</Button>} className="py-4" /></Card>;
+  }
 
   const tone = data.yat_score >= 80 ? 'text-emerald-500' : data.yat_score >= 50 ? 'text-amber-500' : 'text-rose-500';
 

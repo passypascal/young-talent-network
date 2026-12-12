@@ -22,6 +22,7 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import CategorySearchFilter from '@/components/categories/CategorySearchFilter';
 import { useYatCategories } from '@/hooks/useYatCategories';
 import { LocationPicker, LocationValue } from '@/components/location/LocationPicker';
+import DataState from '@/components/DataState';
 
 const thematicCategories = [
   { name: 'Спорт / Sport', subcategories: sportCategories.map(s => s.name) },
@@ -71,8 +72,11 @@ const Events: React.FC = () => {
   const [subcategoryId, setSubcategoryId] = useState<string | null>(null);
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
@@ -99,14 +103,14 @@ const Events: React.FC = () => {
 
   const handleExtractFromUrl = async () => {
     let raw = sourceUrl.trim();
-    if (!raw) { toast.error('URL required'); return; }
+    if (!raw) { toast.error(t('events.urlRequired')); return; }
     if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
     try {
       const u = new URL(raw);
       if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error();
       raw = u.toString();
     } catch {
-      toast.error('Invalid URL');
+      toast.error(t('events.invalidUrl'));
       return;
     }
     setSourceUrl(raw);
@@ -123,9 +127,9 @@ const Events: React.FC = () => {
       if (data.location) setNewLocation({ address: data.location, latitude: null as any, longitude: null as any } as any);
       if (data.price) setNewPrice(data.currency ? `${data.price} ${data.currency}` : String(data.price));
       if (data.is_virtual) setNewIsVirtual(true);
-      toast.success('Extracted ✓');
+      toast.success(t('events.extracted'));
     } catch (e: any) {
-      toast.error(e.message || 'Extraction failed');
+      toast.error(t('events.extractionFailed'));
     } finally {
       setExtracting(false);
     }
@@ -150,30 +154,59 @@ const Events: React.FC = () => {
   }, [categoryId, categories]);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id || null));
-    fetchEvents();
+    supabase.auth.getUser().then(({ data, error: authError }) => {
+      if (authError) console.error('Unable to read session', authError);
+      setUserId(data.user?.id || null);
+      setAuthLoading(false);
+    }).catch(() => setAuthLoading(false));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+      setAuthLoading(false);
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
-  const fetchEvents = async () => {
-    setLoading(true);
-    const now = new Date().toISOString();
-    let q = supabase.from('events').select('*').order('start_date', { ascending: true });
+  useEffect(() => {
+    let active = true;
+    const loadEvents = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const now = new Date().toISOString();
+        let query = supabase.from('events').select('*');
 
-    if (activeTab === 'upcoming') q = q.gte('start_date', now);
-    else if (activeTab === 'past') q = q.lt('end_date', now);
-    else if (activeTab === 'popular') q = q.gte('start_date', now).order('attendees_count', { ascending: false });
+        if (activeTab === 'upcoming') query = query.gte('end_date', now).order('start_date', { ascending: true });
+        else if (activeTab === 'past') query = query.lt('end_date', now).order('start_date', { ascending: false });
+        else if (activeTab === 'popular') query = query.gte('end_date', now).order('attendees_count', { ascending: false }).order('start_date', { ascending: true });
+        else if (activeTab === 'my') {
+          if (!userId) {
+            if (active) setEvents([]);
+            return;
+          }
+          query = query.eq('organizer_id', userId).order('start_date', { ascending: false });
+        }
 
-    if (searchQuery.trim()) q = q.or(`title.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%,location.ilike.%${searchQuery}%`);
-    if (regionFilter && regionFilter !== 'all') q = q.ilike('location', `%${regionFilter}%`);
-    if (categoryId) q = q.eq('category_id', categoryId);
-    if (subcategoryId) q = q.eq('subcategory_id', subcategoryId);
+        const search = searchQuery.trim().replace(/[%(),]/g, ' ');
+        if (search) query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%,location.ilike.%${search}%`);
+        if (regionFilter && regionFilter !== 'all') query = query.ilike('location', `%${regionFilter.replace(/[%(),]/g, ' ')}%`);
+        if (categoryId) query = query.eq('category_id', categoryId);
+        if (subcategoryId) query = query.eq('subcategory_id', subcategoryId);
 
-    const { data } = await q.limit(50);
-    setEvents(data || []);
-    setLoading(false);
-  };
-
-  useEffect(() => { fetchEvents(); }, [activeTab, searchQuery, regionFilter, categoryId, subcategoryId]);
+        const { data, error: eventsError } = await query.limit(50);
+        if (eventsError) throw eventsError;
+        if (active) setEvents((data ?? []) as EventItem[]);
+      } catch (loadError) {
+        if (!active) return;
+        console.error('Unable to load events', loadError);
+        setEvents([]);
+        setError(loadError instanceof Error ? loadError.message : 'Unable to load events');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadEvents();
+    return () => { active = false; };
+  }, [activeTab, searchQuery, regionFilter, categoryId, subcategoryId, userId, revision]);
 
   const handleCreateEvent = async () => {
     if (!userId) { toast.error(t('events.loginRequired')); return; }
@@ -207,17 +240,21 @@ const Events: React.FC = () => {
       setNewTitle(''); setNewDescription(''); setNewLocation(null);
       setNewStartDate(''); setNewEndDate(''); setNewCapacity('');
       setNewCategoryId(null); setNewImageUrl(''); setNewPrice(''); setSourceUrl('');
-      fetchEvents();
+      setRevision((value) => value + 1);
     }
   };
 
   const handleJoinEvent = async (eventId: string) => {
     if (!userId) { toast.error(t('events.loginRequired')); return; }
-    const { error } = await supabase.from('event_attendees').insert({ event_id: eventId, user_id: userId });
-    if (error) {
-      if (error.code === '23505') toast.info(t('events.alreadyJoined'));
-      else toast.error(error.message);
-    } else toast.success(t('events.joined'));
+    if (!window.confirm(t('events.confirmParticipation'))) return;
+    const { error: joinError } = await supabase.from('event_attendees').insert({ event_id: eventId, user_id: userId });
+    if (joinError) {
+      if (joinError.code === '23505') toast.info(t('events.alreadyJoined'));
+      else toast.error(joinError.message);
+    } else {
+      toast.success(t('events.joined'));
+      setRevision((value) => value + 1);
+    }
   };
 
   const formatDate = (d: string) => {
@@ -240,7 +277,7 @@ const Events: React.FC = () => {
                 <div className="space-y-3">
                   <ContentIdentitySelector value={identity} onChange={setIdentity} />
                   <div className="rounded-lg border border-dashed border-primary/40 bg-primary/5 p-2 space-y-2">
-                    <label className="text-xs font-medium text-foreground">🔗 Import from URL</label>
+                    <label className="text-xs font-medium text-foreground">🔗 {t('events.importFromUrl')}</label>
                     <div className="flex gap-2">
                       <Input
                         placeholder="https://eventbrite.com/..."
@@ -249,19 +286,19 @@ const Events: React.FC = () => {
                         className="text-sm"
                       />
                       <Button type="button" size="sm" onClick={handleExtractFromUrl} disabled={extracting || !sourceUrl}>
-                        {extracting ? '...' : 'Extract'}
+                        {extracting ? t('common.loading') : t('events.extract')}
                       </Button>
                     </div>
-                    <p className="text-[10px] text-muted-foreground">AI extracts title, dates, location, price, image & description.</p>
+                    <p className="text-[10px] text-muted-foreground">{t('events.extractionDescription')}</p>
                   </div>
                   {newImageUrl && (
                     <img src={newImageUrl} alt="" className="w-full h-32 object-cover rounded-lg border border-border" />
                   )}
-                  <Input placeholder="Image URL" value={newImageUrl} onChange={e => setNewImageUrl(e.target.value)} className="text-xs" />
+                  <Input placeholder={t('events.imageUrl')} value={newImageUrl} onChange={e => setNewImageUrl(e.target.value)} className="text-xs" />
                   <Input placeholder={t('events.eventName')} value={newTitle} onChange={e => setNewTitle(e.target.value)} />
                   <Textarea placeholder={t('events.description')} value={newDescription} onChange={e => setNewDescription(e.target.value)} rows={3} />
                   <LocationPicker value={newLocation} onChange={setNewLocation} placeholder={t('events.location')} />
-                  <Input placeholder="Price (e.g. 25 EUR)" value={newPrice} onChange={e => setNewPrice(e.target.value)} className="text-sm" />
+                  <Input placeholder={t('events.pricePlaceholder')} value={newPrice} onChange={e => setNewPrice(e.target.value)} className="text-sm" />
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="text-xs text-muted-foreground">{t('events.start')}</label>
@@ -341,15 +378,10 @@ const Events: React.FC = () => {
             <TabsTrigger value="past" className="text-xs">{t('events.past')}</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="upcoming"><EventGrid events={events} loading={loading} onJoin={handleJoinEvent} formatDate={formatDate} t={t} /></TabsContent>
-          <TabsContent value="popular"><EventGrid events={events} loading={loading} onJoin={handleJoinEvent} formatDate={formatDate} t={t} /></TabsContent>
-          <TabsContent value="my">
-            <div className="text-center py-12 text-muted-foreground">
-              <Calendar className="h-10 w-10 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">{t('events.loginToSee')}</p>
-            </div>
-          </TabsContent>
-          <TabsContent value="past"><EventGrid events={events} loading={loading} onJoin={handleJoinEvent} formatDate={formatDate} t={t} /></TabsContent>
+          <TabsContent value="upcoming"><EventGrid events={events} loading={loading} error={error} onRetry={() => setRevision((value) => value + 1)} onJoin={handleJoinEvent} onCreate={() => setCreateOpen(true)} formatDate={formatDate} t={t} /></TabsContent>
+          <TabsContent value="popular"><EventGrid events={events} loading={loading} error={error} onRetry={() => setRevision((value) => value + 1)} onJoin={handleJoinEvent} onCreate={() => setCreateOpen(true)} formatDate={formatDate} t={t} /></TabsContent>
+          <TabsContent value="my"><EventGrid events={events} loading={loading || authLoading} error={error} onRetry={() => setRevision((value) => value + 1)} onJoin={handleJoinEvent} onCreate={() => setCreateOpen(true)} requiresAuth={!authLoading && !userId} onSignIn={() => navigate('/auth')} emptyTitle={t('events.noMyEvents')} formatDate={formatDate} t={t} /></TabsContent>
+          <TabsContent value="past"><EventGrid events={events} loading={loading} error={error} onRetry={() => setRevision((value) => value + 1)} onJoin={handleJoinEvent} onCreate={() => setCreateOpen(true)} formatDate={formatDate} t={t} /></TabsContent>
         </Tabs>
       </div>
     </div>
@@ -359,19 +391,30 @@ const Events: React.FC = () => {
 interface EventGridProps {
   events: EventItem[];
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   onJoin: (id: string) => void;
+  onCreate: () => void;
+  requiresAuth?: boolean;
+  onSignIn?: () => void;
+  emptyTitle?: string;
   formatDate: (d: string) => string;
   t: (key: string) => string;
 }
 
-const EventGrid: React.FC<EventGridProps> = ({ events, loading, onJoin, formatDate, t }) => {
+const EventGrid: React.FC<EventGridProps> = ({ events, loading, error, onRetry, onJoin, onCreate, requiresAuth, onSignIn, emptyTitle, formatDate, t }) => {
   const tr = useConnectedT();
-  if (loading) return <div className="text-center py-12 text-muted-foreground text-sm">{t('common.loading')}</div>;
+  if (loading) return <DataState loading />;
+  if (error) return <DataState error={error} onRetry={onRetry} />;
   if (events.length === 0) return (
-    <div className="text-center py-12 text-muted-foreground">
-      <Calendar className="h-10 w-10 mx-auto mb-2 opacity-30" />
-      <p className="text-sm">{t('events.noEvents')}</p>
-    </div>
+    <DataState
+      empty
+      emptyTitle={requiresAuth ? t('events.loginToSee') : emptyTitle || t('events.noEvents')}
+      emptyDescription={requiresAuth ? t('events.myEventsDescription') : t('events.emptyDescription')}
+      action={requiresAuth
+        ? <Button variant="outline" onClick={onSignIn}>{t('activity.signIn')}</Button>
+        : <Button variant="outline" onClick={onCreate}><Plus className="mr-1 h-4 w-4" />{t('events.create')}</Button>}
+    />
   );
 
   return (

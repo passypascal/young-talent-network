@@ -1,200 +1,277 @@
-
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, BookOpen, Clock, GraduationCap, Loader2, Search, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, Filter, ArrowLeft, Brain, GraduationCap, Palette, BookOpen, MapPin, Calendar, Clock, Users, Info } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { learningTypes } from './data/learningTypes';
-import { categories } from './data/categories';
+import { Card } from '@/components/ui/card';
+import DataState from '@/components/DataState';
+import { QuickCreateDialog } from '@/components/create/QuickCreateDialog';
+import { supabase } from '@/integrations/supabase/client';
+import { useLanguage } from '@/i18n/LanguageContext';
+import { useToast } from '@/hooks/use-toast';
 
 interface LearningExploreProps {
   onBack: () => void;
 }
 
+interface Course {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  level: string | null;
+  duration_hours: number | null;
+  price: number | null;
+  thumbnail_url: string | null;
+  instructor_id: string;
+  instructorName: string | null;
+}
+
 const LearningExplore: React.FC<LearningExploreProps> = ({ onBack }) => {
+  const { t, language } = useLanguage();
+  const { toast } = useToast();
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedTab, setSelectedTab] = useState('all');
-  
-  const getIconForType = (type: string) => {
-    switch (type) {
-      case 'training':
-        return <Brain className="h-5 w-5" />;
-      case 'seminar':
-        return <GraduationCap className="h-5 w-5" />;
-      case 'masterclass':
-        return <Palette className="h-5 w-5" />;
-      case 'lecture':
-        return <BookOpen className="h-5 w-5" />;
-      default:
-        return <Info className="h-5 w-5" />;
+  const [selectedLevel, setSelectedLevel] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [courseDialogOpen, setCourseDialogOpen] = useState(false);
+  const [enrollingId, setEnrollingId] = useState<string | null>(null);
+  const [enrolledIds, setEnrolledIds] = useState<Set<string>>(new Set());
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  const retry = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const { data: courseRows, error: courseError } = await supabase
+          .from('courses')
+          .select('id,title,description,category,level,duration_hours,price,thumbnail_url,instructor_id')
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (courseError) throw courseError;
+
+        const rows = courseRows ?? [];
+        const instructorIds = [...new Set(rows.map((course) => course.instructor_id))];
+        const [{ data: instructors, error: instructorError }, { data: { user } }] = await Promise.all([
+          instructorIds.length
+            ? supabase.from('profiles').select('id,name').in('id', instructorIds)
+            : Promise.resolve({ data: [], error: null }),
+          supabase.auth.getUser(),
+        ]);
+        if (instructorError) console.error('Unable to load instructor names', instructorError);
+
+        let ownEnrollments: { course_id: string }[] = [];
+        if (user) {
+          const { data, error: enrollmentError } = await supabase
+            .from('course_enrollments')
+            .select('course_id')
+            .eq('student_id', user.id);
+          if (!enrollmentError) ownEnrollments = data ?? [];
+        }
+        if (!active) return;
+
+        const names = new Map((instructors ?? []).map((profile) => [profile.id, profile.name]));
+        setCourses(rows.map((course) => ({ ...course, instructorName: names.get(course.instructor_id) ?? null })));
+        setCurrentUserId(user?.id ?? null);
+        setEnrolledIds(new Set(ownEnrollments.map((enrollment) => enrollment.course_id)));
+      } catch (loadError) {
+        if (!active) return;
+        console.error('Unable to load courses', loadError);
+        setCourses([]);
+        setError(loadError instanceof Error ? loadError.message : 'Unable to load courses');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [revision]);
+
+  const categories = useMemo(
+    () => [...new Set(courses.map((course) => course.category).filter((category): category is string => Boolean(category)))].sort(),
+    [courses],
+  );
+
+  const filteredCourses = useMemo(() => {
+    const search = searchTerm.trim().toLocaleLowerCase();
+    return courses.filter((course) => {
+      if (selectedLevel !== 'all' && course.level !== selectedLevel) return false;
+      if (selectedCategory !== 'all' && course.category !== selectedCategory) return false;
+      if (!search) return true;
+      return [course.title, course.description, course.category, course.instructorName]
+        .filter(Boolean)
+        .some((value) => value!.toLocaleLowerCase().includes(search));
+    });
+  }, [courses, searchTerm, selectedCategory, selectedLevel]);
+
+  const hasFilters = Boolean(searchTerm.trim()) || selectedLevel !== 'all' || selectedCategory !== 'all';
+  const resetFilters = () => {
+    setSearchTerm('');
+    setSelectedLevel('all');
+    setSelectedCategory('all');
+  };
+
+  const enroll = async (courseId: string) => {
+    if (enrollingId) return;
+    setEnrollingId(courseId);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        navigate('/auth');
+        return;
+      }
+      if (!window.confirm(t('learning.confirmEnrollment'))) return;
+      const { error: insertError } = await supabase.from('course_enrollments').insert({ course_id: courseId, student_id: user.id });
+      if (insertError) {
+        if (insertError.code === '23505') {
+          setEnrolledIds((current) => new Set(current).add(courseId));
+          toast({ title: t('learning.alreadyEnrolled') });
+          return;
+        }
+        throw insertError;
+      }
+      setEnrolledIds((current) => new Set(current).add(courseId));
+      toast({ title: t('learning.enrolled') });
+    } catch (enrollError) {
+      toast({
+        title: t('learning.enrollmentFailed'),
+        description: enrollError instanceof Error ? enrollError.message : undefined,
+        variant: 'destructive',
+      });
+    } finally {
+      setEnrollingId(null);
     }
   };
-  
-  const getLocationBadge = (locationType: string) => {
-    switch (locationType) {
-      case 'remote':
-        return <Badge variant="outline" className="bg-blue-50">Remote</Badge>;
-      case 'in-person':
-        return <Badge variant="outline" className="bg-green-50">In-Person</Badge>;
-      case 'hybrid':
-        return <Badge variant="outline" className="bg-purple-50">Hybrid</Badge>;
-      default:
-        return null;
-    }
-  };
-  
-  const filteredLearningTypes = learningTypes.filter(item => {
-    if (selectedTab !== 'all' && item.type !== selectedTab) {
-      return false;
-    }
-    
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      return (
-        item.title.toLowerCase().includes(searchLower) ||
-        item.category.toLowerCase().includes(searchLower) ||
-        item.subcategory.toLowerCase().includes(searchLower) ||
-        item.description.toLowerCase().includes(searchLower)
-      );
-    }
-    
-    return true;
-  });
-  
+
+  const emptyAction = hasFilters ? (
+    <Button variant="outline" onClick={resetFilters}>{t('learning.resetFilters')}</Button>
+  ) : (
+    <Button onClick={() => setCourseDialogOpen(true)}>{t('learning.createCourse')}</Button>
+  );
+
   return (
     <div>
-      <div className="flex items-center gap-2 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack}>
+      <div className="mb-6 flex items-center gap-2">
+        <Button variant="ghost" size="icon" onClick={onBack} aria-label={t('common.back')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <GraduationCap className="h-6 w-6" />
-        <h1 className="text-2xl font-bold">
-          Explore Learning Adventures
-        </h1>
+        <h1 className="text-2xl font-bold">{t('learning.exploreCourses')}</h1>
       </div>
-      
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-          <Input 
-            className="pl-10" 
-            placeholder="Search for courses, skills, teachers..." 
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+
+      <div className="relative mb-6">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          className="pl-10"
+          placeholder={t('learning.searchPlaceholder')}
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+        />
+      </div>
+
+      {categories.length > 0 && (
+        <div className="mb-6">
+          <h2 className="mb-3 text-lg font-semibold">{t('learning.categoriesTab')}</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={selectedCategory === 'all' ? 'default' : 'outline'} onClick={() => setSelectedCategory('all')}>
+              {t('learning.allCategories')}
+            </Button>
+            {categories.map((category) => (
+              <Button key={category} size="sm" variant={selectedCategory === category ? 'default' : 'outline'} onClick={() => setSelectedCategory(category)}>
+                {category}
+              </Button>
+            ))}
+          </div>
         </div>
-        <Button>
-          Search
-        </Button>
-        <Button variant="outline">
-          <Filter className="h-4 w-4 mr-2" />
-          Filters
-        </Button>
-      </div>
-      
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold mb-3">Categories</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
-          {categories.map((category) => (
-            <div 
-              key={category.id}
-              className={`${category.color} p-2 rounded-lg text-center hover:shadow-sm transition-all cursor-pointer text-sm`}
-            >
-              <span className="mr-1">{category.icon}</span>
-              {category.name}
-            </div>
-          ))}
-        </div>
-      </div>
-      
-      <Tabs value={selectedTab} onValueChange={setSelectedTab} className="mb-6">
-        <TabsList>
-          <TabsTrigger value="all">All Types</TabsTrigger>
-          <TabsTrigger value="training">Trainings</TabsTrigger>
-          <TabsTrigger value="seminar">Seminars</TabsTrigger>
-          <TabsTrigger value="masterclass">Masterclasses</TabsTrigger>
-          <TabsTrigger value="lecture">Lectures</TabsTrigger>
+      )}
+
+      <Tabs value={selectedLevel} onValueChange={setSelectedLevel} className="mb-6">
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="all">{t('learning.allLevels')}</TabsTrigger>
+          <TabsTrigger value="beginner">{t('learning.beginner')}</TabsTrigger>
+          <TabsTrigger value="intermediate">{t('learning.intermediate')}</TabsTrigger>
+          <TabsTrigger value="advanced">{t('learning.advanced')}</TabsTrigger>
+          <TabsTrigger value="all-levels">{t('learning.allLevels')}</TabsTrigger>
         </TabsList>
       </Tabs>
-      
-      <div className="space-y-4">
-        {filteredLearningTypes.length > 0 ? (
-          filteredLearningTypes.map((item) => (
-            <div 
-              key={item.id}
-              className="bg-white/40 rounded-lg shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-            >
-              <div className="md:flex">
-                <div className="md:w-1/4 h-40 md:h-auto bg-gray-200 relative">
-                  <img 
-                    src={item.imageUrl} 
-                    alt={item.title} 
-                    className="w-full h-full object-cover rounded-t-lg md:rounded-l-lg md:rounded-t-none"
-                  />
-                </div>
-                <div className="p-4 md:w-3/4">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <div className={`p-1 rounded-full ${item.type === 'training' ? 'bg-purple-100' : item.type === 'seminar' ? 'bg-blue-100' : item.type === 'masterclass' ? 'bg-pink-100' : 'bg-green-100'}`}>
-                          {getIconForType(item.type)}
+
+      <DataState
+        loading={loading}
+        error={error}
+        empty={!loading && !error && filteredCourses.length === 0}
+        emptyTitle={hasFilters ? t('learning.noMatchingCourses') : t('learning.noCourses')}
+        emptyDescription={hasFilters ? t('learning.noMatchingDescription') : t('learning.noCoursesDescription')}
+        onRetry={retry}
+        action={emptyAction}
+      >
+        {!loading && !error && filteredCourses.length > 0 && (
+          <>
+            <p className="mb-4 text-sm text-muted-foreground">{t('learning.realResults', { count: String(filteredCourses.length) })}</p>
+            <div className="space-y-4">
+              {filteredCourses.map((course) => {
+                const isInstructor = currentUserId === course.instructor_id;
+                const isEnrolled = enrolledIds.has(course.id);
+                return (
+                  <Card key={course.id} className="overflow-hidden">
+                    <div className="md:flex">
+                      {course.thumbnail_url && (
+                        <img src={course.thumbnail_url} alt="" className="h-44 w-full object-cover md:h-auto md:w-56" />
+                      )}
+                      <div className="flex-1 p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <h3 className="text-lg font-bold">{course.title}</h3>
+                            <p className="text-sm text-muted-foreground">
+                              {course.instructorName || t('learning.instructorUnavailable')}
+                            </p>
+                          </div>
+                          <div className="text-lg font-bold text-primary">
+                            {Number(course.price) > 0
+                              ? new Intl.NumberFormat(language, { style: 'currency', currency: 'EUR' }).format(Number(course.price))
+                              : t('learning.free')}
+                          </div>
                         </div>
-                        <h3 className="text-lg font-bold">{item.title}</h3>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {course.category && <Badge variant="outline">{course.category}</Badge>}
+                          {course.level && <Badge variant="secondary">{t(`learning.level.${course.level}`)}</Badge>}
+                        </div>
+                        {course.description && <p className="mt-3 line-clamp-3 text-sm text-muted-foreground">{course.description}</p>}
+                        {course.duration_hours != null && (
+                          <div className="mt-3 flex items-center gap-1 text-sm text-muted-foreground">
+                            <Clock className="h-4 w-4" />{t('learning.durationHours', { count: String(course.duration_hours) })}
+                          </div>
+                        )}
+
+                        <Button
+                          className="mt-4 gap-2"
+                          disabled={isInstructor || isEnrolled || enrollingId === course.id}
+                          onClick={() => void enroll(course.id)}
+                        >
+                          {enrollingId === course.id ? <Loader2 className="h-4 w-4 animate-spin" /> : isEnrolled ? <BookOpen className="h-4 w-4" /> : <Users className="h-4 w-4" />}
+                          {isInstructor ? t('learning.myCourse') : isEnrolled ? t('learning.enrolled') : t('learning.enroll')}
+                        </Button>
                       </div>
-                      <p className="text-gray-600">by {item.instructor}</p>
                     </div>
-                    <div className="text-lg font-bold text-primary">{item.price}</div>
-                  </div>
-                  
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    {getLocationBadge(item.location.type)}
-                    <Badge variant="outline" className="bg-orange-50">{item.category}</Badge>
-                    <Badge variant="outline" className="bg-yellow-50">{item.level}</Badge>
-                  </div>
-                  
-                  <p className="mt-3 text-gray-700 line-clamp-2">{item.description}</p>
-                  
-                  <div className="mt-3 flex flex-wrap gap-3 text-sm text-gray-600">
-                    <div className="flex items-center">
-                      <Calendar className="h-4 w-4 mr-1" />
-                      Starts: {item.startDate}
-                    </div>
-                    <div className="flex items-center">
-                      <Clock className="h-4 w-4 mr-1" />
-                      Duration: {item.duration}
-                    </div>
-                    <div className="flex items-center">
-                      <Users className="h-4 w-4 mr-1" />
-                      {item.currentParticipants}/{item.maxParticipants} enrolled
-                    </div>
-                    {item.location.address && (
-                      <div className="flex items-center">
-                        <MapPin className="h-4 w-4 mr-1" />
-                        {item.location.address}
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="mt-4">
-                    <Button>
-                      Learn More
-                    </Button>
-                  </div>
-                </div>
-              </div>
+                  </Card>
+                );
+              })}
             </div>
-          ))
-        ) : (
-          <div className="text-center py-10">
-            <BookOpen className="mx-auto h-12 w-12 text-gray-400 mb-3" />
-            <h3 className="text-xl font-bold mb-2">No Learning Adventures Found</h3>
-            <p className="text-gray-600 mb-4">
-              Try adjusting your search or filters to find the perfect course.
-            </p>
-          </div>
+          </>
         )}
-      </div>
+      </DataState>
+
+      <QuickCreateDialog open={courseDialogOpen} onOpenChange={setCourseDialogOpen} type="course" onCreated={retry} />
     </div>
   );
 };

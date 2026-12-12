@@ -4,7 +4,7 @@ import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
 import { useStaffPermissions } from '@/hooks/useStaffPermissions';
 import { useConnectedT } from '@/i18n/connected';
 import AdBanner from '@/components/AdBanner';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Plus, Star, MapPin, ShoppingBag, Heart, MessageSquare, Eye, Upload, X, Image, Film, FileText, Loader2, Trash2, Package, Tag, CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import DataState from '@/components/DataState';
 
 interface MarketplaceListing {
   publication_identity?: string;
@@ -59,7 +60,7 @@ const Marketplace: React.FC = () => {
   const { t } = useLanguage();
   const tr = useConnectedT();
   const staff = useStaffPermissions();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [identity, setIdentity] = useState<ContentIdentity>({ identity: 'personal', ownerId: null });
   const [editing, setEditing] = useState<MarketplaceListing | null>(null);
   useEffect(() => { const owner = params.get('createFor'); if (owner && (staff.isAdmin || owner === staff.userId)) { setIdentity({ identity: 'personal', ownerId: owner }); setDialogOpen(true); } }, [params, staff.isAdmin, staff.userId]);
@@ -68,6 +69,8 @@ const Marketplace: React.FC = () => {
   const [activeTab, setActiveTab] = useState('all');
   const [listings, setListings] = useState<MarketplaceListing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [sellerInfoUnavailable, setSellerInfoUnavailable] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // Form state
@@ -85,35 +88,44 @@ const Marketplace: React.FC = () => {
   const [publishing, setPublishing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    fetchListings();
+  const fetchListings = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setSellerInfoUnavailable(false);
+    try {
+      const { data, error: listingsError } = await supabase
+        .from('marketplace_listings')
+        .select('*')
+        .eq('status', 'active')
+        .order('created_at', { ascending: false });
+      if (listingsError) throw listingsError;
+
+      const items = (data ?? []) as MarketplaceListing[];
+      const userIds = Array.from(new Set(items.map((item) => item.user_id).filter(Boolean)));
+      if (userIds.length) {
+        const { data: profiles, error: profilesError } = await supabase
+          .from('profiles')
+          .select('id,name,avatar_url')
+          .in('id', userIds);
+        if (profilesError) {
+          console.error('marketplace seller enrichment error', profilesError);
+          setSellerInfoUnavailable(true);
+        } else {
+          const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+          items.forEach((item) => { item.profiles = profileMap.get(item.user_id) || undefined; });
+        }
+      }
+      setListings(items);
+    } catch (loadError) {
+      console.error('marketplace fetch error', loadError);
+      setListings([]);
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load listings');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const fetchListings = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from('marketplace_listings')
-      .select('*')
-      .eq('status', 'active')
-      .order('created_at', { ascending: false });
-    if (error) {
-      console.error('marketplace fetch error', error);
-      setLoading(false);
-      return;
-    }
-    const items = (data || []) as any[];
-    const userIds = Array.from(new Set(items.map(i => i.user_id).filter(Boolean)));
-    if (userIds.length) {
-      const { data: profs } = await supabase
-        .from('profiles')
-        .select('id, name, avatar_url')
-        .in('id', userIds);
-      const map = new Map((profs || []).map((p: any) => [p.id, p]));
-      items.forEach(it => { it.profiles = map.get(it.user_id) || null; });
-    }
-    setListings(items as any);
-    setLoading(false);
-  };
+  useEffect(() => { void fetchListings(); }, [fetchListings]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -221,6 +233,17 @@ const Marketplace: React.FC = () => {
     const seller = params.get('seller');
     return matchSearch && matchCategory && matchType && (!seller || item.user_id === seller) && (!selectedIdentity || item.publication_identity === selectedIdentity);
   });
+
+  const hasFilters = Boolean(search.trim()) || selectedCategory !== 'All' || activeTab !== 'all' || Boolean(params.get('seller')) || Boolean(params.get('identity'));
+  const resetFilters = () => {
+    setSearch('');
+    setSelectedCategory('All');
+    setActiveTab('all');
+    const next = new URLSearchParams(params);
+    next.delete('seller');
+    next.delete('identity');
+    setParams(next, { replace: true });
+  };
 
   const getMediaPreview = (urls: string[] | null) => {
     if (!urls || urls.length === 0) return null;
@@ -344,9 +367,9 @@ const Marketplace: React.FC = () => {
                       <Select value={formStockStatus} onValueChange={setFormStockStatus}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="in_stock">En stock</SelectItem>
-                          <SelectItem value="low_stock">Stock limité</SelectItem>
-                          <SelectItem value="out_of_stock">Rupture de stock</SelectItem>
+                          <SelectItem value="in_stock">{t('marketplace.inStock')}</SelectItem>
+                          <SelectItem value="low_stock">{t('marketplace.lowStock')}</SelectItem>
+                          <SelectItem value="out_of_stock">{t('marketplace.outOfStock')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -379,7 +402,7 @@ const Marketplace: React.FC = () => {
                     <Input value={formLocation} onChange={e => setFormLocation(e.target.value)} placeholder="Paris, France" />
                   </div>
                   <Button className="w-full" onClick={handlePublish} disabled={publishing}>
-                    {publishing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Публикация...</> : t('marketplace.publish')}
+                    {publishing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('marketplace.publishing')}</> : t('marketplace.publish')}
                   </Button>
                 </div>
               </DialogContent>
@@ -401,7 +424,7 @@ const Marketplace: React.FC = () => {
               </TabsList>
               <div className="flex gap-1.5 overflow-x-auto">
                 {categories.map(cat => (
-                  <Button key={cat} variant={selectedCategory === cat ? 'default' : 'outline'} size="sm" onClick={() => setSelectedCategory(cat)} className="text-xs whitespace-nowrap">{cat}</Button>
+                  <Button key={cat} variant={selectedCategory === cat ? 'default' : 'outline'} size="sm" onClick={() => setSelectedCategory(cat)} className="text-xs whitespace-nowrap">{cat === 'All' ? t('marketplace.all') : cat}</Button>
                 ))}
               </div>
             </div>
@@ -412,7 +435,7 @@ const Marketplace: React.FC = () => {
       {/* Featured Categories (Nengoo-inspired) */}
       <div className="px-4 py-4 max-w-5xl mx-auto">
         <h2 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-          <Tag className="h-4 w-4 text-primary" /> Catégories populaires
+          <Tag className="h-4 w-4 text-primary" /> {t('marketplace.popularCategories')}
         </h2>
         <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
           {FEATURED_CATEGORIES.map(cat => {
@@ -433,9 +456,17 @@ const Marketplace: React.FC = () => {
 
       {/* Listings Grid */}
       <div className="px-4 pb-6 max-w-5xl mx-auto">
-        {loading ? (
-          <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-        ) : (
+        <DataState
+          loading={loading}
+          error={error}
+          onRetry={() => void fetchListings()}
+          empty={!loading && !error && filtered.length === 0}
+          emptyTitle={hasFilters ? t('marketplace.noFilteredListings') : t('marketplace.noListings')}
+          emptyDescription={hasFilters ? t('marketplace.noFilteredDescription') : t('marketplace.emptyDescription')}
+          action={hasFilters ? <Button variant="outline" onClick={resetFilters}>{t('marketplace.resetFilters')}</Button> : undefined}
+        >
+          {sellerInfoUnavailable && <p className="mb-3 text-sm text-muted-foreground">{t('marketplace.sellerInfoUnavailable')}</p>}
+          {!loading && !error && filtered.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filtered.map(item => {
               const discount = item.original_price && item.original_price > item.price
@@ -454,9 +485,9 @@ const Marketplace: React.FC = () => {
                     stock === 'low_stock' ? 'bg-amber-500 text-white' :
                     'bg-destructive text-destructive-foreground'
                   }`}>
-                    {stock === 'in_stock' ? <><CheckCircle2 className="h-2.5 w-2.5" /> En stock</> :
-                     stock === 'low_stock' ? <><Package className="h-2.5 w-2.5" /> Stock limité</> :
-                     <><XCircle className="h-2.5 w-2.5" /> Rupture</>}
+                    {stock === 'in_stock' ? <><CheckCircle2 className="h-2.5 w-2.5" />{t('marketplace.inStock')}</> :
+                     stock === 'low_stock' ? <><Package className="h-2.5 w-2.5" />{t('marketplace.lowStock')}</> :
+                     <><XCircle className="h-2.5 w-2.5" />{t('marketplace.outOfStock')}</>}
                   </div>
                   {/* Discount badge top-right */}
                   {discount > 0 && (
@@ -515,13 +546,8 @@ const Marketplace: React.FC = () => {
               </div>
             );})}
           </div>
-        )}
-        {!loading && filtered.length === 0 && (
-          <div className="text-center py-16 text-muted-foreground">
-            <ShoppingBag className="h-12 w-12 mx-auto mb-3 opacity-30" />
-            <p>{t('marketplace.noListings')}</p>
-          </div>
-        )}
+          )}
+        </DataState>
       </div>
     </div>
   );

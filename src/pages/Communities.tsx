@@ -21,6 +21,7 @@ import { Link } from 'react-router-dom';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { useConnectedT2 } from '@/i18n/connected2';
+import DataState from '@/components/DataState';
 
 interface Community { id: string; name: string; description: string | null; image_url: string | null; is_private: boolean | null; members_count: number | null; creator_id: string; topics: string[] | null; language: string | null; country: string | null; last_activity_at: string; }
 
@@ -37,24 +38,24 @@ const Communities: React.FC = () => {
   const t2 = useConnectedT2();
   const ANY = '__any';
   const [userId, setUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', is_private: false });
   const [confirm, setConfirm] = useState<{ kind: 'create' | 'join'; community?: Community } | null>(null);
 
-  useEffect(() => { supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null)); }, []);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setUserId(data.session?.user.id ?? null);
+      setAuthLoading(false);
+    }).catch(() => setAuthLoading(false));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+      setAuthLoading(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   const setParam = (k: string, v: string) => setParams(prev => { const n = new URLSearchParams(prev); v ? n.set(k, v) : n.delete(k); return n; }, { replace: true });
-
-  const communitiesQ = useQuery({
-    queryKey: ['communities', q, sort],
-    queryFn: async () => {
-      let req = supabase.from('communities').select('id,name,description,image_url,is_private,members_count,creator_id,topics,language,country,last_activity_at').order(sort === 'members' ? 'members_count' : 'last_activity_at', { ascending: false }).limit(60);
-      if (q) req = req.ilike('name', `%${q}%`);
-      const { data, error } = await req;
-      if (error) throw error;
-      return (data ?? []) as Community[];
-    },
-  });
 
   const membershipQ = useQuery({
     queryKey: ['community-memberships', userId],
@@ -66,6 +67,27 @@ const Communities: React.FC = () => {
     },
   });
   const joinedIds = membershipQ.data ?? new Set<string>();
+  const joinedKey = Array.from(joinedIds).sort().join(',');
+
+  const communitiesQ = useQuery({
+    queryKey: ['communities', q, sort, topic, lang, country, tab, userId, joinedKey],
+    enabled: tab === 'discover' || (!authLoading && (!userId || membershipQ.isSuccess)),
+    queryFn: async () => {
+      let req = supabase.from('communities').select('id,name,description,image_url,is_private,members_count,creator_id,topics,language,country,last_activity_at');
+      if (q) req = req.ilike('name', `%${q.replace(/[%(),]/g, ' ')}%`);
+      if (topic) req = req.contains('topics', [topic]);
+      if (lang) req = req.eq('language', lang);
+      if (country) req = req.eq('country', country);
+      if (tab === 'mine') {
+        if (!userId) return [];
+        const ids = Array.from(joinedIds);
+        req = ids.length ? req.or(`creator_id.eq.${userId},id.in.(${ids.join(',')})`) : req.eq('creator_id', userId);
+      }
+      const { data, error } = await req.order(sort === 'members' ? 'members_count' : 'last_activity_at', { ascending: false }).limit(60);
+      if (error) throw error;
+      return (data ?? []) as Community[];
+    },
+  });
 
   const invalidate = () => { qc.invalidateQueries({ queryKey: ['communities'] }); qc.invalidateQueries({ queryKey: ['community-memberships'] }); };
 
@@ -89,7 +111,8 @@ const Communities: React.FC = () => {
     mutationFn: async () => {
       const { data, error } = await supabase.from('communities').insert({ name: form.name.trim(), description: form.description.trim() || null, is_private: form.is_private, creator_id: userId! }).select('id').single();
       if (error) throw error;
-      await supabase.from('community_members').insert({ community_id: data.id, user_id: userId!, role: 'admin' });
+      const { error: membershipError } = await supabase.from('community_members').insert({ community_id: data.id, user_id: userId!, role: 'admin' });
+      if (membershipError) throw membershipError;
     },
     onSuccess: () => { toast.success(tr('created')); setCreateOpen(false); setForm({ name: '', description: '', is_private: false }); invalidate(); },
     onError: () => toast.error(tr('error')),
@@ -101,40 +124,54 @@ const Communities: React.FC = () => {
   const topicsAll = Array.from(new Set(raw.flatMap(c => c.topics ?? []))).sort();
   const langsAll = Array.from(new Set(raw.map(c => c.language).filter(Boolean))) as string[];
   const countriesAll = Array.from(new Set(raw.map(c => c.country).filter(Boolean))) as string[];
-  const all = raw.filter(c => (!topic || (c.topics ?? []).includes(topic)) && (!lang || c.language === lang) && (!country || c.country === country));
-  const mine = all.filter(c => joinedIds.has(c.id) || c.creator_id === userId);
+  const all = raw;
+  const mine = tab === 'mine' ? raw : raw.filter(c => joinedIds.has(c.id) || c.creator_id === userId);
+  const personalLoading = tab === 'mine' && (authLoading || (!!userId && membershipQ.isLoading));
+  const personalError = tab === 'mine' && membershipQ.isError;
 
   const renderGrid = (list: Community[], empty: string) => (
-    communitiesQ.isLoading ? <div className="flex justify-center py-12"><div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" /></div>
-    : communitiesQ.isError ? <p className="text-center text-destructive py-12">{tr('error')}</p>
-    : list.length === 0 ? <div className="text-center text-muted-foreground py-12 space-y-3"><p>{empty}</p><p className="text-sm">{t2('emptyStart')}</p><Button variant="outline" onClick={() => requireAuth() && setCreateOpen(true)}><Plus className="h-4 w-4 mr-1" />{tr('create')}</Button></div>
-    : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map(c => {
-          const joined = joinedIds.has(c.id);
-          return (
-            <Card key={c.id} className="overflow-hidden">
-              <CardContent className="p-4 flex flex-col gap-3 h-full">
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-12 w-12"><AvatarImage src={c.image_url ?? undefined} alt="" /><AvatarFallback>{c.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
-                  <div className="min-w-0">
-                    <h3 className="font-semibold truncate flex items-center gap-1"><Link to={`/communities/${c.id}`} className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">{c.name}</Link>{c.is_private && <Lock className="h-3 w-3" aria-label={tr('private')} />}</h3>
-                    <p className="text-xs text-muted-foreground">{c.members_count ?? 0} {tr('members')}</p>
+    <DataState
+      loading={communitiesQ.isLoading || personalLoading}
+      error={personalError || communitiesQ.isError ? tr('error') : null}
+      onRetry={() => {
+        if (personalError) void membershipQ.refetch();
+        void communitiesQ.refetch();
+      }}
+      empty={!communitiesQ.isLoading && !personalLoading && !communitiesQ.isError && !personalError && list.length === 0}
+      emptyTitle={empty}
+      emptyDescription={t2('emptyStart')}
+      action={<Button variant="outline" onClick={() => requireAuth() && setCreateOpen(true)}><Plus className="h-4 w-4 mr-1" />{tr('create')}</Button>}
+    >
+      {!communitiesQ.isLoading && !personalLoading && !communitiesQ.isError && !personalError && list.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map(c => {
+            const joined = joinedIds.has(c.id);
+            return (
+              <Card key={c.id} className="overflow-hidden">
+                <CardContent className="p-4 flex flex-col gap-3 h-full">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-12 w-12"><AvatarImage src={c.image_url ?? undefined} alt="" /><AvatarFallback>{c.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold truncate flex items-center gap-1"><Link to={`/communities/${c.id}`} className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">{c.name}</Link>{c.is_private && <Lock className="h-3 w-3" aria-label={tr('private')} />}</h3>
+                      <p className="text-xs text-muted-foreground">{c.members_count ?? 0} {tr('members')}</p>
+                    </div>
                   </div>
-                </div>
-                {c.description && <p className="text-sm text-muted-foreground line-clamp-3">{c.description}</p>}
-                {(c.topics?.length ?? 0) > 0 && <div className="flex flex-wrap gap-1">{c.topics!.slice(0, 4).map(tp => <Badge key={tp} variant="secondary">#{tp}</Badge>)}</div>}
-                <div className="mt-auto flex gap-2">
-                  <Button asChild variant="secondary" size="sm"><Link to={`/communities/${c.id}`}>{t2('viewCommunity')}</Link></Button>
-                  {c.creator_id === userId ? null : joined
-                    ? <Button variant="outline" size="sm" className="flex-1" disabled={leaveM.isPending} onClick={() => leaveM.mutate(c)}>{tr('leave')}</Button>
-                    : <Button size="sm" className="flex-1" disabled={joinM.isPending} onClick={() => requireAuth() && setConfirm({ kind: 'join', community: c })}>{tr('join')}</Button>}
-                  <ShareMenu url={`${window.location.origin}/communities?q=${encodeURIComponent(c.name)}`} title={c.name}><Button variant="ghost" size="sm" aria-label="Share"><Share2 className="h-4 w-4" /></Button></ShareMenu>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                  {c.description && <p className="text-sm text-muted-foreground line-clamp-3">{c.description}</p>}
+                  {(c.topics?.length ?? 0) > 0 && <div className="flex flex-wrap gap-1">{c.topics!.slice(0, 4).map(tp => <Badge key={tp} variant="secondary">#{tp}</Badge>)}</div>}
+                  <div className="mt-auto flex gap-2">
+                    <Button asChild variant="secondary" size="sm"><Link to={`/communities/${c.id}`}>{t2('viewCommunity')}</Link></Button>
+                    {c.creator_id === userId ? null : joined
+                      ? <Button variant="outline" size="sm" className="flex-1" disabled={leaveM.isPending || membershipQ.isLoading} onClick={() => leaveM.mutate(c)}>{tr('leave')}</Button>
+                      : <Button size="sm" className="flex-1" disabled={joinM.isPending || membershipQ.isLoading} onClick={() => requireAuth() && setConfirm({ kind: 'join', community: c })}>{tr('join')}</Button>}
+                    <ShareMenu url={`${window.location.origin}/communities?q=${encodeURIComponent(c.name)}`} title={c.name}><Button variant="ghost" size="sm" aria-label={t2('share')}><Share2 className="h-4 w-4" /></Button></ShareMenu>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </DataState>
   );
 
   return (
@@ -164,7 +201,7 @@ const Communities: React.FC = () => {
         <Tabs value={tab} onValueChange={v => setParam('tab', v)}>
           <TabsList className="mb-4">
             <TabsTrigger value="discover">{tr('discover')}</TabsTrigger>
-            <TabsTrigger value="mine">{tr('myCommunities')} ({mine.length})</TabsTrigger>
+            <TabsTrigger value="mine">{tr('myCommunities')}</TabsTrigger>
           </TabsList>
           <TabsContent value="discover">{renderGrid(all, tr('noCommunities'))}</TabsContent>
           <TabsContent value="mine">{renderGrid(mine, tr('noJoined'))}</TabsContent>

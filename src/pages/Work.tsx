@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Briefcase, Users, Building, TrendingUp, ArrowUpRight, FileText, Sparkles, Target } from 'lucide-react';
+import { Briefcase, Users, Building, TrendingUp, FileText, Sparkles, Target, Loader2, RefreshCw } from 'lucide-react';
 import GlassMorphism from '@/components/GlassMorphism';
 import WorkHubEntry from '@/components/work/WorkHubEntry';
 import TalentView from '@/components/work/TalentView';
@@ -14,15 +14,21 @@ import TalentSearchCards from '@/components/TalentSearchCards';
 import SuccessStories from '@/components/work/SuccessStories';
 import WorkAIPanel from '@/components/work/WorkAIPanel';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useServiceStats } from '@/hooks/useServiceStats';
+import { useCurrentUserType } from '@/hooks/useCurrentUserType';
+import { QuickCreateDialog } from '@/components/create/QuickCreateDialog';
 
 const Work: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const path = searchParams.get('path') || '';
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTab, setSelectedTab] = useState('opportunities');
   const [viewMode, setViewMode] = useState<'resumes' | 'jobs'>('jobs');
   const [activeTab, setActiveTab] = useState('overview');
+  const [jobDialogOpen, setJobDialogOpen] = useState(false);
+  const { metrics, retry, hasErrors } = useServiceStats('work');
+  const { userType } = useCurrentUserType();
 
   useEffect(() => {
     if (path === 'talent') {
@@ -39,11 +45,18 @@ const Work: React.FC = () => {
   const handleCardClick = (id: number) => { console.log('Card clicked:', id); };
 
   const stats = [
-    { label: t('work.openOpportunities') || 'Open Opportunities', value: '1,280+', icon: Briefcase, change: '+96' },
-    { label: t('work.activeTalents') || 'Active Talents', value: '4,650', icon: Users, change: '+312' },
-    { label: t('work.organizations') || 'Organizations', value: '215', icon: Building, change: '+18' },
-    { label: t('work.successRate') || 'Hire Success', value: '88%', icon: TrendingUp, change: '+2.4%' },
+    { key: 'openOpportunities', label: t('work.openOpportunities'), icon: Briefcase },
+    { key: 'activeTalents', label: t('work.activeTalents'), icon: Users },
+    { key: 'organizations', label: t('work.organizations'), icon: Building },
+    { key: 'successRate', label: t('work.successRate'), icon: TrendingUp },
   ];
+
+  const metricValue = (key: string) => {
+    const metric = metrics[key];
+    if (!metric || metric.status === 'loading') return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t('common.loading')} />;
+    if (metric.status === 'unavailable') return <span className="text-sm font-medium text-muted-foreground">{t('common.unavailable')}</span>;
+    return <>{new Intl.NumberFormat(language).format(metric.value)}{metric.suffix || ''}</>;
+  };
 
   // Detail views
   if (path === 'talent' || path === 'organization') {
@@ -130,22 +143,40 @@ const Work: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            {stats.map((s, i) => (
-              <Card key={i} className="p-4">
-                <div className="flex items-center justify-between">
+            {stats.map((s) => (
+              <Card key={s.key} className="p-4">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm text-muted-foreground">{s.label}</p>
-                    <p className="text-2xl font-bold">{s.value}</p>
-                    <div className="flex items-center gap-1 text-emerald-600">
-                      <ArrowUpRight className="h-3 w-3" />
-                      <span className="text-xs">{s.change}</span>
-                    </div>
+                    <div className="mt-1 min-h-8 text-2xl font-bold">{metricValue(s.key)}</div>
                   </div>
-                  <s.icon className="h-8 w-8 text-blue-600" />
+                  <s.icon className="h-8 w-8 text-primary" />
                 </div>
               </Card>
             ))}
           </div>
+
+          {hasErrors && (
+            <Button type="button" variant="outline" size="sm" onClick={retry} className="mb-6 gap-2">
+              <RefreshCw className="h-4 w-4" />{t('common.retry')}
+            </Button>
+          )}
+
+          {metrics.openOpportunities?.status === 'value' && metrics.openOpportunities.value === 0 && (
+            <Card className="mb-8 p-6 text-center">
+              <Briefcase className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+              <h2 className="text-lg font-semibold">{t('work.noOpportunities')}</h2>
+              <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
+                {userType === 'organization' || userType === 'org' ? t('work.noOpportunitiesOrganization') : t('work.noOpportunitiesTalent')}
+              </p>
+              <Button
+                className="mt-4"
+                onClick={() => userType === 'organization' || userType === 'org' ? setJobDialogOpen(true) : setSearchParams({ path: 'talent' })}
+              >
+                {userType === 'organization' || userType === 'org' ? t('work.postOpportunity') : t('work.findOpportunities')}
+              </Button>
+            </Card>
+          )}
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-3">
@@ -195,6 +226,7 @@ const Work: React.FC = () => {
             </TabsContent>
           </Tabs>
         </GlassMorphism>
+        <QuickCreateDialog open={jobDialogOpen} onOpenChange={setJobDialogOpen} type="job" onCreated={retry} />
       </main>
     </div>
   );

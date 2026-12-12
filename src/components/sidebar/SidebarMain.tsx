@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { allSections } from './sidebarData';
 import { MenuSectionItem } from './types';
@@ -6,6 +6,7 @@ import { Separator } from '@/components/ui/separator';
 import SidebarCategories from './SidebarCategories';
 import { useLanguage } from '@/i18n/LanguageContext';
 import AdBanner from '@/components/AdBanner';
+import { ChevronDown } from 'lucide-react';
 
 interface SidebarMainProps {
   onNavigate?: () => void;
@@ -15,6 +16,22 @@ const SidebarMain: React.FC<SidebarMainProps> = ({ onNavigate }) => {
   const location = useLocation();
   const currentPath = location.pathname;
   const { t } = useLanguage();
+  const explorerSection = allSections.find((section) => section.collapsible);
+  const [explorerOpen, setExplorerOpen] = useState(() => {
+    const saved = localStorage.getItem('yat-explorer-open');
+    return saved === 'true' || Boolean(explorerSection?.items.some((item) => item.path === currentPath));
+  });
+
+  useEffect(() => {
+    if (explorerSection?.items.some((item) => item.path === currentPath)) setExplorerOpen(true);
+  }, [currentPath, explorerSection]);
+
+  const toggleExplorer = () => {
+    setExplorerOpen((open) => {
+      localStorage.setItem('yat-explorer-open', String(!open));
+      return !open;
+    });
+  };
 
   const isActive = (path: string) => {
     if (path === '#') return false;
@@ -38,7 +55,7 @@ const SidebarMain: React.FC<SidebarMainProps> = ({ onNavigate }) => {
             </span>
             {item.badge && (
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold leading-none ${item.badgeColor || 'bg-primary text-white'}`}>
-                {item.badge}
+                {item.badge === 'New' ? t('common.new') : item.badge === 'LIVE' ? t('common.live') : item.badge === 'App' ? t('common.app') : item.badge}
               </span>
             )}
           </div>
@@ -81,16 +98,25 @@ const SidebarMain: React.FC<SidebarMainProps> = ({ onNavigate }) => {
         {allSections.map((section, idx) => (
           <div key={section.titleKey}>
             {idx > 0 && <Separator className="mb-2.5" />}
-            <p className="px-2.5 text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">
-              {t(section.titleKey)}
-            </p>
-            <div className="space-y-0.5">
-              {section.items.map((item) => (
-                <div key={item.label + item.path}>
-                  {renderMenuItem(item)}
-                </div>
-              ))}
-            </div>
+            {section.collapsible ? (
+              <button
+                type="button"
+                className="mb-1 flex w-full items-center justify-between rounded px-2.5 py-1 text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:bg-muted"
+                aria-expanded={explorerOpen}
+                aria-controls="sidebar-explorer-services"
+                onClick={toggleExplorer}
+              >
+                <span>{t(section.titleKey)}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${explorerOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+            ) : (
+              <p className="px-2.5 text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">{t(section.titleKey)}</p>
+            )}
+            {(!section.collapsible || explorerOpen) && (
+              <div id={section.collapsible ? 'sidebar-explorer-services' : undefined} className="space-y-0.5">
+                {section.items.map((item) => <div key={item.label + item.path}>{renderMenuItem(item)}</div>)}
+              </div>
+            )}
           </div>
         ))}
         <SidebarCategories onNavigate={onNavigate} />

@@ -73,7 +73,7 @@ const Authentication: React.FC = () => {
       setShowReset(false);
       setResetEmail('');
     } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      toast({ title: t('common.loadError'), description: error.message, variant: 'destructive' });
     } finally {
       setIsLoading(false);
     }
@@ -144,7 +144,7 @@ const Authentication: React.FC = () => {
       if (result?.redirected) return;
       navigate('/profile');
     } catch (error: any) {
-      toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
+      toast({ title: t('auth.loginFailed'), description: error.message, variant: 'destructive' });
     } finally {
       setIsLoading(false);
     }

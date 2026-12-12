@@ -34,6 +34,7 @@ import { MenuSectionItem } from './types';
 export interface MenuSection {
   titleKey: string;
   items: MenuSectionItem[];
+  collapsible?: boolean;
 }
 
 // Main section
@@ -159,15 +160,15 @@ export const yatServicesItems: MenuSectionItem[] = [
     badgeColor: 'bg-amber-500 text-white',
   },
   {
-    label: 'Découvrir',
-    description: 'Talents, événements, formations, opportunités',
+    label: 'sidebar.discover',
+    description: 'sidebar.discover.desc',
     icon: Compass,
     path: '/discover',
     iconColor: 'text-sky-500',
   },
   {
-    label: 'Recherche avancée',
-    description: 'Filtres détaillés : type, pays, niveau, compétences...',
+    label: 'sidebar.advancedSearch',
+    description: 'sidebar.advancedSearch.desc',
     icon: Sparkles,
     path: '/advanced-search',
     iconColor: 'text-pink-500',
@@ -175,8 +176,8 @@ export const yatServicesItems: MenuSectionItem[] = [
     badgeColor: 'bg-pink-500 text-white',
   },
   {
-    label: 'Marketplace Talents',
-    description: 'Annonces : recrutement, casting, freelance, sponsoring',
+    label: 'sidebar.talentMarketplace',
+    description: 'sidebar.talentMarketplace.desc',
     icon: Briefcase,
     path: '/talent-marketplace',
     iconColor: 'text-orange-500',
@@ -184,8 +185,8 @@ export const yatServicesItems: MenuSectionItem[] = [
     badgeColor: 'bg-orange-500 text-white',
   },
   {
-    label: 'Vérification',
-    description: 'Obtiens un badge vérifié',
+    label: 'sidebar.verification',
+    description: 'sidebar.verification.desc',
     icon: Shield,
     path: '/verification',
     iconColor: 'text-emerald-600',
@@ -211,8 +212,8 @@ export const servicesItems: MenuSectionItem[] = [
     iconColor: 'text-fuchsia-500',
   },
   {
-    label: 'YAT Musique',
-    description: 'Streaming des créations IA et humaines',
+    label: 'sidebar.music',
+    description: 'sidebar.music.desc',
     icon: Music,
     path: '/music',
     iconColor: 'text-purple-500',
@@ -325,10 +326,21 @@ const adminItems: MenuSectionItem[] = [
   }
 ];
 
+const primaryServicePaths = new Set(['/work', '/events', '/learning']);
+const primaryContentPaths = new Set(['/live', '/marketplace']);
+
 export const allSections: MenuSection[] = [
   { titleKey: 'sidebar.yourProfile', items: mainNavigationItems },
-  { titleKey: 'sidebar.servicesYat', items: yatServicesItems },
-  { titleKey: 'sidebar.communitiesContent', items: servicesItems },
+  { titleKey: 'sidebar.servicesYat', items: yatServicesItems.filter((item) => primaryServicePaths.has(item.path)) },
+  { titleKey: 'sidebar.communitiesContent', items: servicesItems.filter((item) => primaryContentPaths.has(item.path)) },
+  {
+    titleKey: 'sidebar.explorerServices',
+    items: [
+      ...yatServicesItems.filter((item) => !primaryServicePaths.has(item.path)),
+      ...servicesItems.filter((item) => !primaryContentPaths.has(item.path)),
+    ],
+    collapsible: true,
+  },
   { titleKey: 'sidebar.connect', items: connectItems },
   { titleKey: 'sidebar.application', items: installItem },
   { titleKey: 'sidebar.administration', items: adminItems },

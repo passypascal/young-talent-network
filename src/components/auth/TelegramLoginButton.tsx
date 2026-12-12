@@ -2,116 +2,99 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '@/i18n/LanguageContext';
+import DataState from '@/components/DataState';
 
-declare global {
-  interface Window {
-    onTelegramAuth?: (user: any) => void;
-  }
-}
+declare global { interface Window { onTelegramAuth?: (user: any) => void } }
 
 const TelegramLoginButton: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [botUsername, setBotUsername] = useState<string | null>(null);
+  const [configLoading, setConfigLoading] = useState(true);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
   const { toast } = useToast();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
-  // Fetch bot username from the edge function (keeps it out of client bundle)
   useEffect(() => {
-    (async () => {
+    let active = true;
+    const loadConfiguration = async () => {
+      setConfigLoading(true);
+      setConfigError(null);
+      setBotUsername(null);
       try {
         const { data, error } = await supabase.functions.invoke('telegram-auth', { method: 'GET' });
         if (error) throw error;
-        if (data?.bot_username) {
-          const clean = String(data.bot_username)
-            .replace(/^https?:\/\//i, '')
-            .replace(/^t\.me\//i, '')
-            .replace(/^@/, '')
-            .trim();
-          setBotUsername(clean);
-        }
-      } catch (e) {
-        console.error('telegram-auth config error', e);
+        if (!data?.bot_username) throw new Error('not configured');
+        const clean = String(data.bot_username).replace(/^https?:\/\//i, '').replace(/^t\.me\//i, '').replace(/^@/, '').trim();
+        if (!clean) throw new Error('not configured');
+        if (active) setBotUsername(clean);
+      } catch (error) {
+        if (!active) return;
+        console.error('telegram-auth config error', error);
+        setConfigError(t('auth.telegramUnavailable'));
+      } finally {
+        if (active) setConfigLoading(false);
       }
-    })();
-  }, []);
+    };
+    void loadConfiguration();
+    return () => { active = false; };
+  }, [revision, t]);
 
-  // Define global callback used by Telegram widget
   useEffect(() => {
     const friendly = (raw: string): string => {
-      const m = (raw || '').toLowerCase();
-      if (m.includes('bad telegram signature') || m.includes('signature'))
-        return 'Неверная подпись Telegram. Попробуйте войти ещё раз.';
-      if (m.includes('outdated') || m.includes('auth_date') || m.includes('expired'))
-        return 'Срок действия данных Telegram истёк. Пожалуйста, повторите вход.';
-      if (m.includes('invalid payload') || m.includes('invalid'))
-        return 'Некорректные данные от Telegram. Попробуйте ещё раз.';
-      if (m.includes('not configured'))
-        return 'Telegram-вход временно недоступен. Попробуйте позже.';
-      if (m.includes('failed to generate token'))
-        return 'Не удалось создать сессию. Попробуйте ещё раз.';
-      if (m.includes('network') || m.includes('fetch'))
-        return 'Проблема с сетью. Проверьте подключение и повторите.';
-      return raw || 'Не удалось войти через Telegram.';
+      const message = (raw || '').toLowerCase();
+      if (message.includes('bad telegram signature') || message.includes('signature')) return t('auth.telegramInvalidSignature');
+      if (message.includes('outdated') || message.includes('auth_date') || message.includes('expired')) return t('auth.telegramExpired');
+      if (message.includes('invalid payload') || message.includes('invalid')) return t('auth.telegramInvalidData');
+      if (message.includes('not configured')) return t('auth.telegramNotConfigured');
+      if (message.includes('failed to generate token')) return t('auth.telegramSessionFailed');
+      if (message.includes('network') || message.includes('fetch')) return t('auth.telegramNetwork');
+      return t('auth.telegramFailed');
     };
 
-    window.onTelegramAuth = async (tgUser: any) => {
+    window.onTelegramAuth = async (telegramUser: any) => {
       try {
-        const { data, error } = await supabase.functions.invoke('telegram-auth', {
-          body: tgUser,
-        });
-        let serverMsg: string | undefined = (data as any)?.error;
+        const { data, error } = await supabase.functions.invoke('telegram-auth', { body: telegramUser });
+        let serverMessage: string | undefined = data?.error;
         if (error && (error as any).context?.json) {
-          try { serverMsg = (await (error as any).context.json())?.error; } catch {}
+          try { serverMessage = (await (error as any).context.json())?.error; } catch { /* use translated fallback */ }
         } else if (error && (error as any).context?.text) {
-          try { serverMsg = await (error as any).context.text(); } catch {}
+          try { serverMessage = await (error as any).context.text(); } catch { /* use translated fallback */ }
         }
-        if (error || serverMsg || !data?.token_hash) {
-          throw new Error(serverMsg || error?.message || 'Telegram auth failed');
-        }
-        const { error: otpErr } = await supabase.auth.verifyOtp({
-          type: 'magiclink',
-          token_hash: data.token_hash,
-        });
-        if (otpErr) throw otpErr;
-        toast({ title: 'Вход выполнен', description: 'Добро пожаловать!' });
+        if (error || serverMessage || !data?.token_hash) throw new Error(serverMessage || error?.message || 'Telegram auth failed');
+        const { error: otpError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: data.token_hash });
+        if (otpError) throw otpError;
+        toast({ title: t('auth.welcomeBack'), description: t('auth.loginSuccess') });
         navigate('/profile');
-      } catch (err: any) {
-        console.error('Telegram auth error:', err);
-        toast({
-          title: 'Ошибка входа через Telegram',
-          description: friendly(err?.message ?? String(err)),
-          variant: 'destructive',
-        });
+      } catch (error) {
+        console.error('Telegram auth error:', error);
+        toast({ title: t('auth.telegramFailed'), description: friendly(error instanceof Error ? error.message : String(error)), variant: 'destructive' });
       }
     };
     return () => { delete window.onTelegramAuth; };
-  }, [navigate, toast]);
+  }, [navigate, t, toast]);
 
-  // Inject Telegram widget script once we have the bot username
   useEffect(() => {
     if (!botUsername || !containerRef.current) return;
     containerRef.current.innerHTML = '';
-    const s = document.createElement('script');
-    s.async = true;
-    s.src = 'https://telegram.org/js/telegram-widget.js?22';
-    s.setAttribute('data-telegram-login', botUsername);
-    s.setAttribute('data-size', 'large');
-    s.setAttribute('data-radius', '8');
-    s.setAttribute('data-onauth', 'onTelegramAuth(user)');
-    s.setAttribute('data-request-access', 'write');
-    s.setAttribute('data-userpic', 'false');
-    containerRef.current.appendChild(s);
-  }, [botUsername]);
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://telegram.org/js/telegram-widget.js?22';
+    script.setAttribute('data-telegram-login', botUsername);
+    script.setAttribute('data-size', 'large');
+    script.setAttribute('data-radius', '8');
+    script.setAttribute('data-onauth', 'onTelegramAuth(user)');
+    script.setAttribute('data-request-access', 'write');
+    script.setAttribute('data-userpic', 'false');
+    script.onerror = () => setConfigError(t('auth.telegramUnavailable'));
+    containerRef.current.appendChild(script);
+  }, [botUsername, t]);
 
-  if (!botUsername) {
-    return (
-      <div className="w-full text-center text-xs text-muted-foreground py-2 border rounded-md">
-        Загрузка Telegram…
-      </div>
-    );
-  }
-
-  return <div ref={containerRef} className="w-full flex justify-center [&>iframe]:!w-full" />;
+  if (configLoading) return <DataState loading className="border py-2 text-xs" />;
+  if (configError) return <DataState error={configError} errorTitle={t('auth.telegramFailed')} errorDescription={configError} onRetry={() => setRevision((value) => value + 1)} className="py-3 text-xs" />;
+  return <div ref={containerRef} className="flex w-full justify-center [&>iframe]:!w-full" />;
 };
 
 export default TelegramLoginButton;

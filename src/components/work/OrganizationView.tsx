@@ -1,10 +1,14 @@
-
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Briefcase, Building, Heart, MapPin, Plus } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Heart, Briefcase, Building, MapPin, Clock, Calendar, ChevronRight, Bookmark } from 'lucide-react';
-import { talents } from './data/talents';
+import { Card } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import DataState from '@/components/DataState';
+import { QuickCreateDialog } from '@/components/create/QuickCreateDialog';
+import { supabase } from '@/integrations/supabase/client';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface OrganizationViewProps {
   selectedTab: string;
@@ -12,103 +16,79 @@ interface OrganizationViewProps {
   handleApplyClick: (event: React.MouseEvent) => void;
   handleCardClick: (id: number) => void;
 }
+interface Talent { id: string; name: string; avatar_url: string | null; city: string | null; country: string | null; sport_type: string | null }
+interface Job { id: string; title: string; location: string | null; status: string | null; created_at: string }
 
-const OrganizationView: React.FC<OrganizationViewProps> = ({
-  selectedTab,
-  onTabChange,
-  handleApplyClick,
-  handleCardClick
-}) => {
+const OrganizationView: React.FC<OrganizationViewProps> = ({ selectedTab, onTabChange }) => {
+  const { t } = useLanguage();
+  const [talents, setTalents] = useState<Talent[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [loadingTalents, setLoadingTalents] = useState(true);
+  const [loadingJobs, setLoadingJobs] = useState(true);
+  const [talentError, setTalentError] = useState<string | null>(null);
+  const [jobError, setJobError] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const loadTalents = useCallback(async () => {
+    setLoadingTalents(true);
+    setTalentError(null);
+    try {
+      const { data, error } = await supabase.from('profiles').select('id,name,avatar_url,city,country,sport_type').eq('user_type', 'talent').order('created_at', { ascending: false }).limit(24);
+      if (error) throw error;
+      setTalents((data ?? []) as Talent[]);
+    } catch (error) {
+      setTalents([]);
+      setTalentError(error instanceof Error ? error.message : 'Unable to load talents');
+    } finally { setLoadingTalents(false); }
+  }, []);
+
+  const loadJobs = useCallback(async () => {
+    setLoadingJobs(true);
+    setJobError(null);
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      setUserId(user?.id ?? null);
+      if (!user) { setJobs([]); return; }
+      const { data, error } = await supabase.from('job_postings').select('id,title,location,status,created_at').eq('organization_id', user.id).order('created_at', { ascending: false });
+      if (error) throw error;
+      setJobs((data ?? []) as Job[]);
+    } catch (error) {
+      setJobs([]);
+      setJobError(error instanceof Error ? error.message : 'Unable to load job postings');
+    } finally { setLoadingJobs(false); }
+  }, []);
+
+  useEffect(() => { void loadTalents(); void loadJobs(); }, [loadJobs, loadTalents]);
+
   return (
     <Tabs value={selectedTab} onValueChange={onTabChange}>
       <TabsList className="mb-6">
-        <TabsTrigger value="talents" className="flex items-center gap-2">
-          <Heart className="h-4 w-4" />
-          Find Talents
-        </TabsTrigger>
-        <TabsTrigger value="posted" className="flex items-center gap-2">
-          <Briefcase className="h-4 w-4" />
-          My Postings
-        </TabsTrigger>
+        <TabsTrigger value="talents" className="flex items-center gap-2"><Heart className="h-4 w-4" />{t('work.findTalents')}</TabsTrigger>
+        <TabsTrigger value="posted" className="flex items-center gap-2"><Briefcase className="h-4 w-4" />{t('work.myPostings')}</TabsTrigger>
       </TabsList>
-      
-      <TabsContent value="talents" className="space-y-4">
-        {talents.map((talent) => (
-          <div 
-            key={talent.id}
-            className="bg-white/40 rounded-lg shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-            onClick={() => handleCardClick(talent.id)}
-          >
-            <div className="p-4">
-              <div className="flex justify-between items-start">
-                <div className="flex gap-3">
-                  <div className="w-16 h-16 bg-gray-200 rounded-full overflow-hidden">
-                    <img 
-                      src={talent.avatar} 
-                      alt={talent.name} 
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold">{talent.name}</h3>
-                    <div className="flex items-center text-sm text-gray-500 mt-1">
-                      <MapPin className="h-4 w-4 mr-1" />
-                      {talent.location}
-                    </div>
-                  </div>
-                </div>
-                <Button variant="ghost" size="icon">
-                  <Bookmark className="h-5 w-5" />
-                </Button>
-              </div>
-              
-              <p className="mt-3 text-gray-700">{talent.description}</p>
-              
-              <div className="mt-4 flex flex-wrap gap-2">
-                {talent.skills.map((skill, index) => (
-                  <Badge key={index} variant="outline" className="bg-purple-50">
-                    {skill}
-                  </Badge>
-                ))}
-              </div>
-              
-              <div className="mt-4 flex flex-wrap gap-2">
-                <div className="flex items-center text-sm text-gray-500">
-                  <Clock className="h-4 w-4 mr-1" />
-                  Experience: {talent.experience}
-                </div>
-                <div className="flex items-center text-sm text-gray-500">
-                  <Calendar className="h-4 w-4 mr-1" />
-                  {talent.availability}
-                </div>
-              </div>
-              
-              <div className="mt-4 flex justify-between items-center">
-                <Button onClick={(e) => handleApplyClick(e)}>
-                  Contact Talent
-                </Button>
-                <Button variant="ghost" className="text-primary">
-                  {talent.portfolio}
-                  <ChevronRight className="h-4 w-4 ml-1" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        ))}
+
+      <TabsContent value="talents">
+        <DataState loading={loadingTalents} error={talentError} onRetry={() => void loadTalents()} empty={!loadingTalents && !talentError && talents.length === 0} emptyTitle={t('work.noTalents')} emptyDescription={t('work.noTalentsDescription')} action={<Button asChild variant="outline"><Link to="/advanced-search">{t('sidebar.advancedSearch')}</Link></Button>}>
+          {!loadingTalents && !talentError && talents.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{talents.map((talent) => (
+            <Card key={talent.id} className="p-4 text-center">
+              <Avatar className="mx-auto h-16 w-16"><AvatarImage src={talent.avatar_url || ''} /><AvatarFallback>{talent.name.slice(0, 2)}</AvatarFallback></Avatar>
+              <h3 className="mt-3 font-semibold">{talent.name}</h3>
+              {talent.sport_type && <p className="text-sm text-muted-foreground">{talent.sport_type}</p>}
+              {(talent.city || talent.country) && <p className="mt-1 flex items-center justify-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{[talent.city, talent.country].filter(Boolean).join(', ')}</p>}
+              <Button asChild size="sm" variant="outline" className="mt-3 w-full"><Link to={`/talent/${talent.id}`}>{t('common.viewFullProfile')}</Link></Button>
+            </Card>
+          ))}</div>}
+        </DataState>
       </TabsContent>
-      
-      <TabsContent value="posted" className="space-y-4">
-        <div className="text-center py-8">
-          <Building className="mx-auto h-12 w-12 text-gray-400 mb-3" />
-          <h3 className="text-xl font-bold mb-2">No Opportunities Posted Yet</h3>
-          <p className="text-gray-600 mb-4">
-            Share your first opportunity to connect with talented individuals!
-          </p>
-          <Button>
-            Post New Opportunity
-          </Button>
-        </div>
+
+      <TabsContent value="posted">
+        <DataState loading={loadingJobs} error={jobError} onRetry={() => void loadJobs()} empty={!loadingJobs && !jobError && jobs.length === 0} emptyTitle={userId ? t('work.noPostings') : t('activity.signInTitle')} emptyDescription={userId ? t('work.noPostingsDescription') : t('activity.signInDescription')} action={userId ? <Button onClick={() => setDialogOpen(true)}><Plus className="mr-1 h-4 w-4" />{t('work.postOpportunity')}</Button> : <Button asChild><Link to="/auth">{t('activity.signIn')}</Link></Button>}>
+          {!loadingJobs && !jobError && jobs.length > 0 && <div className="space-y-3">{jobs.map((job) => <Card key={job.id} className="flex items-center gap-3 p-4"><Building className="h-5 w-5 text-primary" /><div className="min-w-0 flex-1"><h3 className="font-semibold">{job.title}</h3><p className="text-sm text-muted-foreground">{job.location || job.status}</p></div></Card>)}</div>}
+        </DataState>
       </TabsContent>
+      <QuickCreateDialog open={dialogOpen} onOpenChange={setDialogOpen} type="job" onCreated={() => void loadJobs()} />
     </Tabs>
   );
 };

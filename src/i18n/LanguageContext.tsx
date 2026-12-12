@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { translations, Language } from './translations';
+import { priorityTranslations } from './priority';
+import { coreSupplementalTranslations } from './coreSupplemental';
 
 interface LanguageContextType {
   language: Language;
@@ -76,7 +78,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const t = useCallback((key: string, params?: Record<string, string>) => {
-    let value = translations[language]?.[key] || translations['en']?.[key] || key;
+    let value = priorityTranslations[language]?.[key]
+      || coreSupplementalTranslations[language]?.[key]
+      || translations[language]?.[key]
+      || translations['en']?.[key]
+      || key;
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
         value = value.replace(`{${k}}`, v);

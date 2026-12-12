@@ -4,27 +4,38 @@ import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { GraduationCap, Brain, Palette, BookOpen, Globe, MapPin, Users, TrendingUp, ArrowUpRight } from 'lucide-react';
+import { GraduationCap, Brain, Palette, BookOpen, Globe, MapPin, Users, TrendingUp, Loader2, RefreshCw } from 'lucide-react';
 import GlassMorphism from '@/components/GlassMorphism';
 import LearningExplore from '@/components/learning/LearningExplore';
 import LearningCreate from '@/components/learning/LearningCreate';
 import { categories } from '@/components/learning/data/categories';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useServiceStats } from '@/hooks/useServiceStats';
+import { QuickCreateDialog } from '@/components/create/QuickCreateDialog';
 
 const Learning: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const path = searchParams.get('path') || '';
   const [activeTab, setActiveTab] = useState('overview');
+  const [courseDialogOpen, setCourseDialogOpen] = useState(false);
+  const { metrics, retry, hasErrors } = useServiceStats('learning');
 
   const handleBack = () => { setSearchParams({}); setActiveTab('overview'); };
 
   const stats = [
-    { label: t('learning.availableCourses'), value: '340+', icon: BookOpen, change: '+24' },
-    { label: t('learning.activeLearners'), value: '2,150', icon: Users, change: '+180' },
-    { label: t('learning.instructors'), value: '87', icon: GraduationCap, change: '+12' },
-    { label: t('learning.successRate'), value: '94%', icon: TrendingUp, change: '+3.2%' },
+    { key: 'availableCourses', label: t('learning.availableCourses'), icon: BookOpen },
+    { key: 'activeLearners', label: t('learning.activeLearners'), icon: Users },
+    { key: 'instructors', label: t('learning.instructors'), icon: GraduationCap },
+    { key: 'successRate', label: t('learning.successRate'), icon: TrendingUp },
   ];
+
+  const metricValue = (key: string) => {
+    const metric = metrics[key];
+    if (!metric || metric.status === 'loading') return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t('common.loading')} />;
+    if (metric.status === 'unavailable') return <span className="text-sm font-medium text-muted-foreground">{t('common.unavailable')}</span>;
+    return <>{new Intl.NumberFormat(language).format(metric.value)}{metric.suffix || ''}</>;
+  };
 
   const learningModes = [
     { title: t('learning.trainings'), desc: t('learning.trainingsDesc'), icon: Brain, color: 'text-violet-500' },
@@ -65,21 +76,33 @@ const Learning: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-            {stats.map((stat, index) => (
-              <Card key={index} className="p-4">
-                <div className="flex items-center justify-between">
+            {stats.map((stat) => (
+              <Card key={stat.key} className="p-4">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm text-muted-foreground">{stat.label}</p>
-                    <p className="text-2xl font-bold">{stat.value}</p>
-                    <div className="flex items-center gap-1 text-emerald-600">
-                      <ArrowUpRight className="h-3 w-3" /><span className="text-xs">{stat.change}</span>
-                    </div>
+                    <div className="mt-1 min-h-8 text-2xl font-bold">{metricValue(stat.key)}</div>
                   </div>
-                  <stat.icon className="h-8 w-8 text-violet-600" />
+                  <stat.icon className="h-8 w-8 text-primary" />
                 </div>
               </Card>
             ))}
           </div>
+
+          {hasErrors && (
+            <Button type="button" variant="outline" size="sm" onClick={retry} className="mb-6 gap-2">
+              <RefreshCw className="h-4 w-4" />{t('common.retry')}
+            </Button>
+          )}
+
+          {metrics.availableCourses?.status === 'value' && metrics.availableCourses.value === 0 && (
+            <Card className="mb-8 p-6 text-center">
+              <BookOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+              <h2 className="text-lg font-semibold">{t('learning.noCourses')}</h2>
+              <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">{t('learning.noCoursesDescription')}</p>
+              <Button className="mt-4" onClick={() => setCourseDialogOpen(true)}>{t('learning.createCourse')}</Button>
+            </Card>
+          )}
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-4">
@@ -175,6 +198,7 @@ const Learning: React.FC = () => {
             </TabsContent>
           </Tabs>
         </GlassMorphism>
+        <QuickCreateDialog open={courseDialogOpen} onOpenChange={setCourseDialogOpen} type="course" onCreated={retry} />
       </main>
     </div>
   );
