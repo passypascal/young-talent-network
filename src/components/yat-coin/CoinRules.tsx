@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { FEES, MARKETS } from '@/lib/coinDemo';
@@ -35,6 +36,7 @@ const CoinRules: React.FC = () => {
           ))}
         </ul>
       ), tc('marketsDesc'))}
+      <p className="text-sm lg:col-span-2"><Link to="/yat-coin/legal" className="font-medium text-primary underline underline-offset-2">{tc('lTitle')}</Link></p>
     </div>
   );
 };

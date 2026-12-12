@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import DemoBanner from '@/components/yat-coin/DemoBanner';
 import TradeDialog, { type TradeMode } from '@/components/yat-coin/TradeDialog';
+import CoinPdfButton, { PdfBlock, PdfList, PdfTable } from '@/components/yat-coin/CoinPdf';
 import { changePct, distribution, findCoin, issuanceLeft, quote } from '@/lib/coinDemo';
 import { useCoinDemo } from '@/hooks/useCoinDemo';
 import { useCoinT } from '@/i18n/coin';
@@ -16,7 +17,7 @@ import { cn } from '@/lib/utils';
 /** One fictional Talent Coin: price, supply, risks, funded projects, reports and simulated orders. */
 const YatCoinDetail: React.FC = () => {
   const { symbol } = useParams();
-  const { tc, yat, num, pct, coinName, country } = useCoinT();
+  const { tc, yat, num, pct, coinName, country, language } = useCoinT();
   const { wallet, run } = useCoinDemo();
   const [mode, setMode] = useState<TradeMode | null>(null);
   const [notice, setNotice] = useState<Record<string, string>>({});
@@ -44,6 +45,35 @@ const YatCoinDetail: React.FC = () => {
     const q = run({ type: 'distribution', symbol: coin.symbol, period });
     setNotice(p => ({ ...p, [period]: q.ok ? tc('done') : tc(`r.${q.reason}`) }));
   };
+
+  const pdf = () => (
+    <>
+      <PdfBlock title={`${coinName(coin)} (${coin.symbol})`}>
+        <PdfTable rows={[
+          [tc('colType'), `${tc(`kind.${coin.kind}`)} · ${tc(`dom.${coin.domain}`)} · ${country(coin.country)}`],
+          [tc('price'), `${yat(coin.price)} (${tc('fictional')})`],
+          [tc('supply'), `${num(coin.circulating)} · ${tc('ofTotal', { total: num(coin.totalSupply) })}`],
+          [tc('holderRights'), `${num(coin.holderSharePct)} %`],
+          [tc('held'), `${num(held)} ${coin.symbol}`],
+        ]} />
+      </PdfBlock>
+      {coin.reports.map(r => {
+        const d = distribution(r, coin, held);
+        return (
+          <PdfBlock key={r.period} title={`${tc('period')} ${r.period}`}>
+            <PdfTable rows={[
+              [tc('colStatus'), tc(r.verified ? 'verified' : 'unverified')],
+              [tc('revenue'), yat(r.revenue)], [tc('costs'), yat(r.costs)], [tc('net'), yat(d.net)],
+              ...(r.verified ? [[`${tc('pool')} (${num(coin.holderSharePct)} %)`, yat(d.pool)], [tc('perCoin'), `${num(d.perCoin, 5)} ${tc('unit')}`], [`${tc('yourShare')} (${num(held)} ${coin.symbol})`, yat(d.yours)]]
+                : [[tc('pool'), tc('unverifiedNote')]]),
+            ]} />
+          </PdfBlock>
+        );
+      })}
+      <PdfBlock title={tc('methodTitle')}><PdfList items={['method1', 'method2', 'method3'].map(k => tc(k))} /></PdfBlock>
+      <PdfBlock title={tc('risksTitle')}><PdfList items={['risk1', 'risk2', 'risk3', 'risk4'].map(k => tc(k))} /></PdfBlock>
+    </>
+  );
 
   return (
     <main className="container mx-auto max-w-5xl space-y-4 px-3 py-6 sm:px-4">
@@ -127,7 +157,13 @@ const YatCoinDetail: React.FC = () => {
       </Card>
 
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-base">{tc('reportsTitle')}</CardTitle><CardDescription>{tc('method2')}</CardDescription></CardHeader>
+        <CardHeader className="pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">{tc('reportsTitle')}</CardTitle>
+            {coin.reports.length > 0 && <CoinPdfButton title={tc('pdfReportsTitle', { name: `${coinName(coin)} (${coin.symbol})` })} filename={`yat-coin-demo-reports-${coin.symbol}.pdf`} signature={`${language}:${coin.symbol}:${held}`} render={pdf} />}
+          </div>
+          <CardDescription>{tc('method2')}</CardDescription>
+        </CardHeader>
         <CardContent className="space-y-3">
           {coin.reports.length === 0 && <p className="text-sm text-muted-foreground">{tc('noReports')}</p>}
           {coin.reports.map(r => {

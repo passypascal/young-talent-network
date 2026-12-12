@@ -24,6 +24,8 @@ export interface DemoCoin {
 export const FEES = { issuancePct: 3, tradePct: 1 };
 export const MY_COIN = 'DMA';
 /** Countries shown in the market configuration; none is open. Each needs its own approvals. */
+/** Date the public legal status text was last reviewed; update it whenever that status changes. */
+export const LEGAL_STATUS_DATE = '2026-12-12';
 export const MARKETS = ['FR', 'CM', 'SN', 'NG', 'RU', 'BR', 'AE', 'ES', 'US'];
 
 export const DEMO_COINS: DemoCoin[] = [
@@ -148,4 +150,34 @@ export function walletSummary(wallet: DemoWallet, coins = DEMO_COINS) {
     .map(h => ({ ...h, value: r2(h.qty * h.coin.price) }));
   const sum = (types: MovementType[]) => r2(wallet.movements.filter(m => types.includes(m.type)).reduce((s, m) => s + Math.abs(m.yat), 0));
   return { held, portfolio: r2(held.reduce((s, h) => s + h.value, 0)), promoSpent: sum(['promo', 'service']), distributed: sum(['distribution']) };
+}
+
+export type TradeKind = 'issuance' | 'buy' | 'sell' | 'swap';
+export interface Warning { key: string; pct?: number }
+
+const stateWarnings = (coin: DemoCoin): Warning[] => {
+  const verified = coin.reports.filter(r => r.verified);
+  const last = verified[verified.length - 1];
+  return [
+    ...(!coin.liquid ? [{ key: 'illiquid' }] : []),
+    ...(!last ? [{ key: 'noVerified' }] : last.revenue - last.costs <= 0 ? [{ key: 'negative' }] : []),
+  ];
+};
+
+/** Risk warnings shown before a simulated order starts; they depend on the order type and on the coin's situation. */
+export function riskWarnings(kind: TradeKind, coin: DemoCoin): Warning[] {
+  const change = changePct(coin);
+  if (kind === 'issuance') return [{ key: 'issuance' }, { key: 'totalLoss' }, { key: 'noReturn' }, { key: 'fee', pct: FEES.issuancePct }, ...stateWarnings(coin)];
+  if (kind === 'buy') return [{ key: 'totalLoss' }, { key: 'noReturn' }, { key: 'fee', pct: FEES.tradePct },
+    ...(change < 0 ? [{ key: 'falling', pct: -change }] : change > 0 ? [{ key: 'rising', pct: change }] : []), ...stateWarnings(coin)];
+  const exit: Warning[] = [coin.liquid ? { key: 'sellPrice' } : { key: 'sellNoBuyer' }];
+  if (kind === 'sell') return [...exit, ...(change < 0 ? [{ key: 'sellLoss', pct: -change }] : []), { key: 'sellFee', pct: FEES.tradePct }];
+  return [{ key: 'swapFees', pct: FEES.tradePct }, { key: 'swapRisks' }, ...exit];
+}
+
+/** Warnings about the coin received in an exchange, shown once it is chosen. */
+export function targetWarnings(target: DemoCoin): Warning[] {
+  const change = changePct(target);
+  return [...(!target.liquid ? [{ key: 'targetIlliquid' }] : []), ...(change < 0 ? [{ key: 'targetFalling', pct: -change }] : []),
+    ...stateWarnings(target).filter(w => w.key !== 'illiquid')];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_COINS, distribution, execute, filterCoins, findCoin, initialWallet, quote, walletSummary } from './coinDemo';
+import { riskWarnings, targetWarnings, DEMO_COINS, distribution, execute, filterCoins, findCoin, initialWallet, quote, walletSummary } from './coinDemo';
 
 const coin = (s: string) => findCoin(s)!;
 
@@ -69,5 +69,35 @@ describe('YAT Coin demonstration rules', () => {
   it('does not derive price from audience: the most followed coin is the cheapest', () => {
     const top = [...DEMO_COINS].sort((x, y) => y.audience.followers - x.audience.followers)[0];
     expect(top.price).toBe(Math.min(...DEMO_COINS.map(c => c.price)));
+  });
+
+  const keys = (w: { key: string }[]) => w.map(x => x.key);
+
+  it('warns before every purchase that the whole amount can be lost, with no guaranteed return and with fees', () => {
+    for (const kind of ['issuance', 'buy'] as const) for (const c of DEMO_COINS)
+      expect(keys(riskWarnings(kind, c))).toEqual(expect.arrayContaining(['totalLoss', 'noReturn', 'fee']));
+    expect(riskWarnings('issuance', coin('DMA')).find(w => w.key === 'fee')!.pct).toBe(3);
+    expect(riskWarnings('buy', coin('DMA')).find(w => w.key === 'fee')!.pct).toBe(1);
+  });
+
+  it('adapts purchase warnings to the coin: falling price, no buyer, no verified report, negative result', () => {
+    expect(riskWarnings('buy', coin('DMB')).find(w => w.key === 'falling')!.pct).toBe(30);
+    expect(keys(riskWarnings('buy', coin('DMB')))).toContain('negative');
+    expect(keys(riskWarnings('buy', coin('DMA')))).toContain('rising');
+    expect(keys(riskWarnings('buy', coin('DME')))).toEqual(expect.arrayContaining(['illiquid', 'noVerified']));
+    expect(keys(riskWarnings('issuance', coin('DMF')))).toEqual(expect.arrayContaining(['illiquid', 'noVerified']));
+  });
+
+  it('warns before a resale about the missing buyer, the unguaranteed price and a loss against the issue price', () => {
+    expect(keys(riskWarnings('sell', coin('DME')))).toEqual(['sellNoBuyer', 'sellLoss', 'sellFee']);
+    expect(keys(riskWarnings('sell', coin('DMA')))).toEqual(['sellPrice', 'sellFee']);
+    expect(riskWarnings('sell', coin('DMB')).find(w => w.key === 'sellLoss')!.pct).toBe(30);
+  });
+
+  it('warns before an exchange about the two fees and about the coin received', () => {
+    expect(keys(riskWarnings('swap', coin('DMA')))).toEqual(['swapFees', 'swapRisks', 'sellPrice']);
+    expect(keys(riskWarnings('swap', coin('DME')))).toContain('sellNoBuyer');
+    expect(keys(targetWarnings(coin('DME')))).toEqual(['targetIlliquid', 'targetFalling', 'noVerified']);
+    expect(targetWarnings(coin('DMC'))).toEqual([]);
   });
 });

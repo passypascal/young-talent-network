@@ -1,5 +1,6 @@
 import { useLanguage } from './LanguageContext';
 import type { DemoCoin } from '@/lib/coinDemo';
+import { coinExtra } from './coinExtra';
 
 type Dict = Record<string, string>;
 
@@ -207,7 +208,8 @@ const pt: Dict = {
   aItemVerif: '{name} — identidade e direitos a verificar', aItemIssuance: '{name} — emissão de {n} moedas', aItemCampaign: '{name} — banner publicitário, 7 dias', aItemReport: '{name} — relatório de receitas sem comprovativos',
 };
 
-export const coinDicts: Record<string, Dict> = { en, fr, ru, es, ar, pt };
+const base: Record<string, Dict> = { en, fr, ru, es, ar, pt };
+export const coinDicts: Record<string, Dict> = Object.fromEntries(Object.keys(base).map(l => [l, { ...base[l], ...coinExtra[l] }]));
 const LOCALES: Record<string, string> = { en: 'en-GB', fr: 'fr-FR', ru: 'ru-RU', es: 'es-ES', ar: 'ar', pt: 'pt-PT' };
 
 /** YAT Coin demonstration strings and number formats, in the six supported languages. */
@@ -215,8 +217,8 @@ export const useCoinT = () => {
   const { language } = useLanguage();
   const locale = LOCALES[language] ?? 'en-GB';
   const tc = (key: string, params?: Record<string, string>) => {
-    let value = coinDicts[language]?.[key] ?? en[key] ?? key;
-    if (params) Object.entries(params).forEach(([k, v]) => { value = value.replace(`{${k}}`, v); });
+    let value = coinDicts[language]?.[key] ?? coinDicts.en[key] ?? key;
+    if (params) Object.entries(params).forEach(([k, v]) => { value = value.split(`{${k}}`).join(v); });
     return value;
   };
   const num = (n: number, digits = 2) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(n);
@@ -224,6 +226,8 @@ export const useCoinT = () => {
   const pct = (n: number) => `${n > 0 ? '+' : ''}${num(n)} %`;
   const coinName = (c: DemoCoin) => `${tc(`kind.${c.kind}`)} ${tc('demoWord')} ${c.letter}`;
   const country = (code: string) => { try { return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code; } catch { return code; } };
+  const stamp = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
   const date = (iso: string) => new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  return { tc, num, yat, pct, coinName, country, date };
+  return { tc, num, yat, pct, coinName, country, date, day, stamp, rtl: language === 'ar', language };
 };
