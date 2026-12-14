@@ -38,3 +38,9 @@
 - Menu repliable, accès directs et distinction des deux marketplaces vérifiés.
 - Espagnol et arabe (RTL) vérifiés ; aucune erreur JavaScript durant les parcours testés.
 - Aucun contenu publié, aucune personne contactée et aucune mise en production effectuée.
+
+## YAT Coin — exports, avertissements, page juridique (terminé)
+- [x] Export PDF des rapports de revenus et des mouvements du portefeuille de démonstration.
+- [x] Avertissements de risque avant chaque simulation d'achat, de revente ou d'échange.
+- [x] Page publique /yat-coin/legal (statut, pays non ouverts, validations requises).
+- En attente du propriétaire : relecture du texte juridique par un conseil.
