@@ -57,6 +57,13 @@
       "when": 1797005118934,
       "tag": "0007_admin_community_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797414170755,
+      "tag": "0008_assistant_action_log",
+      "breakpoints": true
     }
   ]
 }

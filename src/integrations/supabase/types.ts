@@ -412,6 +412,37 @@ export type Database = {
         }
         Relationships: []
       }
+      assistant_action_log: {
+        Row: {
+          action: string
+          created_at: string
+          detail: string
+          id: string
+          result_path: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: string
+          id?: string
+          result_path?: string | null
+          status: string
+          user_id?: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: string
+          id?: string
+          result_path?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       assistant_conversations: {
         Row: {
           created_at: string
