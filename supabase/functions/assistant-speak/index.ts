@@ -5,9 +5,9 @@ import { generateSpeech } from 'npm:@lovable.dev/ai-gateway@0.3.4';
 import type {} from '../_shared/ai-gateway/models.d.ts';
 
 const headers = { ...corsHeaders, 'Content-Type': 'application/json' };
-const bodySchema = z.object({ text: z.string().trim().min(1).max(1500), language: z.enum(['en','fr','ru','es','ar','pt']) });
+const bodySchema = z.object({ text: z.string().trim().min(1).max(1500) });
 
-// Reads one assistant reply aloud for a signed-in member.
+// Reads one assistant reply aloud for a signed-in member. Nothing is stored.
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
@@ -21,10 +21,11 @@ Deno.serve(async req => {
     if (!parsed.success) return Response.json({ error: 'Invalid request' }, { status: 400, headers });
 
     const audio = await generateSpeech({
-      model: 'openai/gpt-4o-mini-tts', input: parsed.data.text, voice: 'coral', response_format: 'mp3',
-      instructions: `Friendly, clear assistant voice. The text is in the language with code "${parsed.data.language}"; pronounce it natively.`,
+      model: 'google/gemini-3.8-flash-tts',
+      contents: [{ role: 'user', parts: [{ text: parsed.data.text }] }],
+      generationConfig: { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
     });
-    return new Response(audio.body, { headers: { ...corsHeaders, 'Content-Type': audio.contentType || 'audio/mpeg', 'Cache-Control': 'no-store' } });
+    return new Response(audio.body, { headers: { ...corsHeaders, 'Content-Type': audio.contentType || 'audio/wav', 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('speech failed', error instanceof Error ? error.message.slice(0, 200) : 'Unknown');
     return Response.json({ error: 'Speech failed' }, { status: 502, headers });

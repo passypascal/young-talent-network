@@ -1,0 +1,124 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FunctionsHttpError } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+
+export type VoicePhase = 'idle' | 'listening' | 'transcribing';
+export type VoiceProblem = 'voiceUnsupported' | 'voiceDenied' | 'voiceEmpty' | 'voiceFailed' | 'voiceAudioFailed' | 'signInVoice';
+
+const SPEECH_LEVEL = 0.035;   // above this the member is talking
+const SILENCE_MS = 1600;      // pause that ends a request
+const NO_SPEECH_MS = 8000;    // give up when nothing is heard
+const MAX_MS = 30000;
+const SPEAK_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/assistant-speak`;
+const LOCALES: Record<string, string> = { en: 'en-US', fr: 'fr-FR', ru: 'ru-RU', es: 'es-ES', ar: 'ar-SA', pt: 'pt-PT' };
+
+// One reply plays at a time, and keeps playing when the assistant sends the member to another page.
+let playing: HTMLAudioElement | null = null;
+let playingUrl: string | null = null;
+function silence() {
+  if (playing) { playing.pause(); playing = null; }
+  if (playingUrl) { URL.revokeObjectURL(playingUrl); playingUrl = null; }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+export function plainSpeech(text: string) {
+  return text.replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 1500);
+}
+
+export function useVoiceAssistant(language: string, onTranscript: (text: string) => void, onProblem: (problem: VoiceProblem) => void) {
+  const [phase, setPhase] = useState<VoicePhase>('idle');
+  const [level, setLevel] = useState(0);
+  const [speaking, setSpeaking] = useState(false);
+  const session = useRef<{ recorder: MediaRecorder; stream: MediaStream; audio: AudioContext; frame: number; discard: boolean } | null>(null);
+  const callbacks = useRef({ onTranscript, onProblem });
+  callbacks.current = { onTranscript, onProblem };
+
+  const release = useCallback(() => {
+    const s = session.current; if (!s) return;
+    cancelAnimationFrame(s.frame); s.stream.getTracks().forEach(track => track.stop()); void s.audio.close().catch(() => undefined);
+    session.current = null; setLevel(0);
+  }, []);
+  const stopSpeaking = useCallback(() => { silence(); setSpeaking(false); }, []);
+
+  const transcribe = useCallback(async (blob: Blob) => {
+    setPhase('transcribing');
+    try {
+      const form = new FormData();
+      form.append('audio', new File([blob], blob.type.includes('mp4') ? 'voice.mp4' : 'voice.webm', { type: blob.type || 'audio/webm' }));
+      form.append('language', language);
+      const { data, error } = await supabase.functions.invoke('assistant-transcribe', { body: form });
+      if (error) {
+        const status = error instanceof FunctionsHttpError ? error.context.status : 0;
+        callbacks.current.onProblem(status === 422 ? 'voiceEmpty' : status === 401 ? 'signInVoice' : 'voiceFailed'); return;
+      }
+      const text = typeof data?.text === 'string' ? data.text.trim() : '';
+      if (text) callbacks.current.onTranscript(text); else callbacks.current.onProblem('voiceEmpty');
+    } catch { callbacks.current.onProblem('voiceFailed'); } finally { setPhase('idle'); }
+  }, [language]);
+
+  const start = useCallback(async () => {
+    if (session.current) return;
+    stopSpeaking(); // speaking over the assistant interrupts it
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { callbacks.current.onProblem('voiceUnsupported'); return; }
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { callbacks.current.onProblem(e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'voiceDenied' : 'voiceUnsupported'); return; }
+    const recorder = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    const audio = new AudioContext();
+    const analyser = audio.createAnalyser(); analyser.fftSize = 1024;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    const current = { recorder, stream, audio, frame: 0, discard: false };
+    session.current = current;
+    const began = performance.now(); let heard = false; let lastVoice = began; let lastPaint = 0;
+    const watch = () => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0; for (const v of samples) sum += v * v;
+      const rms = Math.sqrt(sum / samples.length); const now = performance.now();
+      if (rms > SPEECH_LEVEL) { heard = true; lastVoice = now; }
+      if (now - lastPaint > 80) { lastPaint = now; setLevel(Math.min(1, rms * 8)); }
+      if (!heard && now - began > NO_SPEECH_MS) { current.discard = true; recorder.stop(); callbacks.current.onProblem('voiceEmpty'); return; }
+      if ((heard && now - lastVoice > SILENCE_MS) || now - began > MAX_MS) { recorder.stop(); return; }
+      current.frame = requestAnimationFrame(watch);
+    };
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const discard = current.discard; release();
+      if (discard) { setPhase('idle'); return; }
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      if (blob.size < 1024) { setPhase('idle'); callbacks.current.onProblem('voiceEmpty'); return; }
+      void transcribe(blob);
+    };
+    recorder.start(); setPhase('listening'); current.frame = requestAnimationFrame(watch);
+  }, [release, stopSpeaking, transcribe]);
+
+  const stop = useCallback(() => { const s = session.current; if (s && s.recorder.state !== 'inactive') s.recorder.stop(); }, []);
+  const cancel = useCallback(() => { const s = session.current; if (s) { s.discard = true; if (s.recorder.state !== 'inactive') s.recorder.stop(); } }, []);
+
+  const speak = useCallback(async (raw: string) => {
+    const text = plainSpeech(raw); if (!text) return;
+    silence(); setSpeaking(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error('signed out');
+      const response = await fetch(SPEAK_URL, { method: 'POST', body: JSON.stringify({ text }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } });
+      if (!response.ok) throw new Error('speech unavailable');
+      const url = URL.createObjectURL(await response.blob());
+      const audio = new Audio(url); playing = audio; playingUrl = url;
+      const done = () => { if (playing === audio) { silence(); setSpeaking(false); } };
+      audio.onended = done; audio.onerror = done;
+      await audio.play();
+    } catch {
+      // The device's own voice reads the reply when the audio service cannot.
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(text); utterance.lang = LOCALES[language] ?? 'en-US';
+        utterance.onend = () => setSpeaking(false); utterance.onerror = () => setSpeaking(false);
+        window.speechSynthesis.speak(utterance);
+      } else { setSpeaking(false); callbacks.current.onProblem('voiceAudioFailed'); }
+    }
+  }, [language]);
+
+  useEffect(() => () => { const s = session.current; if (s) { s.discard = true; if (s.recorder.state !== 'inactive') s.recorder.stop(); } }, []);
+  return { phase, level, speaking, start, stop, cancel, speak, stopSpeaking };
+}
