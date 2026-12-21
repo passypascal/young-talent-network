@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -15,7 +15,15 @@ const LOCALES: Record<string, string> = { en: 'en-US', fr: 'fr-FR', ru: 'ru-RU',
 // One reply plays at a time, and keeps playing when the assistant sends the member to another page.
 let playing: HTMLAudioElement | null = null;
 let playingUrl: string | null = null;
+let speakToken = 0; // a newer reply or a stop cancels a reply still being prepared
+// Shared by every assistant window, so a reply started on one page can be stopped on the next.
+let voiceState = { speaking: false, paused: false };
+const listeners = new Set<() => void>();
+function setVoice(next: Partial<typeof voiceState>) { voiceState = { ...voiceState, ...next }; listeners.forEach(l => l()); }
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 function silence() {
+  speakToken += 1;
+  if (voiceState.speaking || voiceState.paused) setVoice({ speaking: false, paused: false });
   if (playing) { playing.pause(); playing = null; }
   if (playingUrl) { URL.revokeObjectURL(playingUrl); playingUrl = null; }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -27,7 +35,7 @@ export function plainSpeech(text: string) {
 export function useVoiceAssistant(language: string, onTranscript: (text: string) => void, onProblem: (problem: VoiceProblem) => void) {
   const [phase, setPhase] = useState<VoicePhase>('idle');
   const [level, setLevel] = useState(0);
-  const [speaking, setSpeaking] = useState(false);
+  const { speaking, paused } = useSyncExternalStore(subscribe, () => voiceState);
   const session = useRef<{ recorder: MediaRecorder; stream: MediaStream; audio: AudioContext; frame: number; discard: boolean } | null>(null);
   const callbacks = useRef({ onTranscript, onProblem });
   callbacks.current = { onTranscript, onProblem };
@@ -37,7 +45,9 @@ export function useVoiceAssistant(language: string, onTranscript: (text: string)
     cancelAnimationFrame(s.frame); s.stream.getTracks().forEach(track => track.stop()); void s.audio.close().catch(() => undefined);
     session.current = null; setLevel(0);
   }, []);
-  const stopSpeaking = useCallback(() => { silence(); setSpeaking(false); }, []);
+  const stopSpeaking = useCallback(() => silence(), []);
+  const pauseSpeaking = useCallback(() => { if (playing) playing.pause(); else if ('speechSynthesis' in window) window.speechSynthesis.pause(); setVoice({ paused: true }); }, []);
+  const resumeSpeaking = useCallback(() => { if (playing) void playing.play(); else if ('speechSynthesis' in window) window.speechSynthesis.resume(); setVoice({ paused: false }); }, []);
 
   const transcribe = useCallback(async (blob: Blob) => {
     setPhase('transcribing');
@@ -97,28 +107,32 @@ export function useVoiceAssistant(language: string, onTranscript: (text: string)
 
   const speak = useCallback(async (raw: string) => {
     const text = plainSpeech(raw); if (!text) return;
-    silence(); setSpeaking(true);
+    silence(); const token = speakToken; setVoice({ speaking: true, paused: false });
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session) throw new Error('signed out');
       const response = await fetch(SPEAK_URL, { method: 'POST', body: JSON.stringify({ text }),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } });
       if (!response.ok) throw new Error('speech unavailable');
-      const url = URL.createObjectURL(await response.blob());
+      const blob = await response.blob();
+      if (token !== speakToken) return;
+      const url = URL.createObjectURL(blob);
       const audio = new Audio(url); playing = audio; playingUrl = url;
-      const done = () => { if (playing === audio) { silence(); setSpeaking(false); } };
+      const done = () => { if (playing === audio) silence(); };
       audio.onended = done; audio.onerror = done;
       await audio.play();
     } catch {
+      if (token !== speakToken) return;
       // The device's own voice reads the reply when the audio service cannot.
       if ('speechSynthesis' in window) {
         const utterance = new SpeechSynthesisUtterance(text); utterance.lang = LOCALES[language] ?? 'en-US';
-        utterance.onend = () => setSpeaking(false); utterance.onerror = () => setSpeaking(false);
+        const end = () => { if (token === speakToken) setVoice({ speaking: false, paused: false }); };
+        utterance.onend = end; utterance.onerror = end;
         window.speechSynthesis.speak(utterance);
-      } else { setSpeaking(false); callbacks.current.onProblem('voiceAudioFailed'); }
+      } else { setVoice({ speaking: false, paused: false }); callbacks.current.onProblem('voiceAudioFailed'); }
     }
   }, [language]);
 
   useEffect(() => () => { const s = session.current; if (s) { s.discard = true; if (s.recorder.state !== 'inactive') s.recorder.stop(); } }, []);
-  return { phase, level, speaking, start, stop, cancel, speak, stopSpeaking };
+  return { phase, level, speaking, paused, start, stop, cancel, speak, stopSpeaking, pauseSpeaking, resumeSpeaking };
 }

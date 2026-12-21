@@ -26,7 +26,7 @@ Deno.serve(async req => {
     if (file.size < 1024) return Response.json({ error: 'empty' }, { status: 422, headers });
     if (file.size > MAX_BYTES || !/^(audio|video)\//.test(file.type)) return Response.json({ error: 'Invalid audio' }, { status: 400, headers });
 
-    const result = await transcribeAudio({ model: 'openai/gpt-transcribe', file, language: language.data });
+    const result = await transcribeAudio({ model: 'openai/gpt-transcribe', file }) // no language hint: the spoken language is detected;
     const text = (typeof result === 'string' ? result : result.text ?? '').trim().slice(0, 4000);
     if (!text) return Response.json({ error: 'empty' }, { status: 422, headers });
     return Response.json({ text }, { headers });

@@ -47,10 +47,10 @@ Deno.serve(async req => {
       } },
     };
     const stream = await streamResponse({ model: 'openai/gpt-6.1-sol',
-      instructions: `You are YAT's helpful companion. Respond in ${language}. Current page: ${page}.
+      instructions: `You are YAT's helpful companion. Reply in the language of the member's latest message; when it is unclear, reply in ${language}. Current page: ${page}.
 ${voice ? 'The member is speaking to you and your reply is read aloud: answer in one or two short spoken sentences, no markdown, no lists, no links.' : ''}
 Choose exactly ONE action and never claim something was published, sent, bought or saved.
-- navigate: open a page. Allowed paths for this account: ${allowedPaths.join(', ')}. Wallet = /yat-coin?tab=wallet, talent coins market = /yat-coin, own profile = /profile, private settings = /talent-dashboard?tab=settings.
+- navigate: open a page. Allowed paths for this account: ${allowedPaths.join(', ')}. Wallet = /yat-coin?tab=wallet, talent coins market = /yat-coin, own profile = /profile, the member's own statistics and activity = /talent-dashboard, private settings = /talent-dashboard?tab=settings.
 - search: find talents, news, events, courses, opportunities or media. Set target and a short query of one to three keywords in the language of the content.
 - update_profile: only changes the member explicitly asked for, to name, bio, about_me, city, country, professional_title, website. The app asks for confirmation.
 - compose_post, compose_product, compose_event: write the draft text in draft. The app opens the form; the member publishes it themselves.
