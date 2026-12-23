@@ -65,6 +65,7 @@ import Footer from "./components/Footer";
 import MobileBottomNav from "./components/MobileBottomNav";
 import SidebarMain from "./components/sidebar/SidebarMain";
 import FloatingCreateButton from "./components/FloatingCreateButton";
+import PasswordChangeGate from "./components/PasswordChangeGate";
 
 const queryClient = new QueryClient();
 
@@ -76,6 +77,8 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        {/* Blocks the app while the account still uses a temporary password */}
+        <PasswordChangeGate />
         
         
         {/* Fixed Navbar */}
