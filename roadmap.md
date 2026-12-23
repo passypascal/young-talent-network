@@ -44,3 +44,9 @@
 - [x] Avertissements de risque avant chaque simulation d'achat, de revente ou d'échange.
 - [x] Page publique /yat-coin/legal (statut, pays non ouverts, validations requises).
 - En attente du propriétaire : relecture du texte juridique par un conseil.
+
+## Assistant vocal (terminé)
+- [x] Microphone avec accord, transcription, réponses audio et commandes Écouter / Pause / Reprendre / Interrompre / Couper le son.
+- [x] Commandes vocales reliées aux pages, à la recherche, aux brouillons et aux statistiques ; confirmation avant toute publication ou modification.
+- [x] Permissions vérifiées côté serveur ; historique des actions consultable et effaçable.
+- Non vérifié : statistiques et pages d'administration à la voix avec le compte super administrateur ; micro sur un vrai téléphone.

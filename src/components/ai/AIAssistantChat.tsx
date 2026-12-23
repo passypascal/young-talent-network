@@ -237,6 +237,7 @@ export const AIAssistantChat = ({ fullPage = false }: { fullPage?: boolean }) =>
   return <>
     {fullPage ? content : <>
       {!open && <Button variant="outline" size="icon" aria-label={t('assistantOpen')} title={t('assistantOpen')} onClick={() => setOpen(true)} className="fixed bottom-20 md:bottom-6 end-20 z-50 h-14 w-14 rounded-full p-0 overflow-hidden border-2 border-cyan-300 shadow-[0_0_18px_4px_rgba(34,211,238,0.55)] motion-safe:hover:scale-105"><img src={avatar.url} alt="" className="h-full w-full object-cover" /></Button>}
+      {!open && voice.speaking && location.pathname !== '/assistant' && <Button size="sm" onClick={voice.stopSpeaking} className="fixed bottom-36 md:bottom-24 end-4 z-50 shadow-lg"><Square className="h-3.5 w-3.5 me-1" />{t('voiceInterrupt')}</Button>}
       {open && <aside aria-label="YAT AI Assistant" className="fixed bottom-20 end-4 z-[60] w-[380px] max-w-[calc(100vw-2rem)] bg-card border border-cyan-400/40 rounded-lg shadow-[0_0_30px_rgba(99,102,241,0.35)] overflow-hidden">{content}</aside>}
     </>}
     {postDraft !== null && <PostCreationDialog open onOpenChange={value => !value && setPostDraft(null)} initialContent={postDraft} onPostCreated={() => setPostDraft(null)} />}
