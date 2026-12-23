@@ -1,6 +1,15 @@
-# Roadmap — YAT Coin, bourse mondiale de talents (démonstration)
+# Roadmap
 
-## Demande en cours
+## Demande en cours — YAT Work (CV, vérification, employeurs)
+- [x] Éditeur de CV /work/cv : expériences, formations et diplômes, réalisations et certifications, compétences, langues, portfolio, préférences ; visibilité par élément ; import sans doublon depuis YAT Learning, YAT Work et YAT Events.
+- [x] Vérification : En attente / Approuvée / Non approuvée, annuaire vérifié, organisation inconnue vers l'équipe YAT, motif de refus, correction, contestation, historique.
+- [x] Espace employeur /work/employer : offres (brouillon ou publiées), profils correspondants expliqués, recherche et filtres, candidatures avec statuts, invitations, candidatures volontaires, messagerie.
+- [x] Administration : onglet YAT Work (déclarations, annuaire vérifié des organisations, historique des décisions).
+- Non vérifié faute de second compte : confirmation ou refus par une organisation vérifiée, décision d'un administrateur, invitation et candidature entre deux comptes, classement avec des talents réellement visibles (aucun pour l'instant).
+- En attente du propriétaire : ajouter les premières organisations à l'annuaire vérifié (aucune aujourd'hui) depuis Administration > YAT Work.
+- Limite connue : un compte devient « employeur » en choisissant le type organisation ou agent à l'inscription, sans contrôle préalable.
+
+## YAT Coin, bourse mondiale de talents (démonstration)
 - [x] Marché fictif des Talent Coins avec filtres domaine, pays, type d'organisation.
 - [x] Page de chaque coin : cours, évolution, offre, volume, risques, projets, rapports.
 - [x] Simulations : achat à l'émission, achat, revente, échange entre coins, distribution.

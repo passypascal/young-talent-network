@@ -1,5 +1,5 @@
 import SuperAdminPanel from '@/components/admin/SuperAdminPanel';
-import { Crown } from 'lucide-react';
+import { Crown, Briefcase } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import AuditLogPanel from '@/components/admin/AuditLogPanel';
 import { useConnectedT4 } from '@/i18n/connected4';
@@ -24,6 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from '@/components/ui/use-toast';
 import ModerationReportsPanel from '@/components/admin/ModerationReportsPanel';
 import VerificationRequestsPanel from '@/components/admin/VerificationRequestsPanel';
+import WorkAdminPanel from '@/components/admin/WorkAdminPanel';
 
 const AdminPanel: React.FC = () => {
   const { t } = useLanguage();
@@ -38,6 +39,8 @@ const AdminPanel: React.FC = () => {
   const [posts, setPosts] = useState<any[]>([]);
   const [events, setEvents] = useState<any[]>([]);
   const [communities, setCommunities] = useState<any[]>([]);
+  const [workAdminId, setWorkAdminId] = useState<string | null>(null);
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setWorkAdminId(data.user?.id ?? null)); }, []);
   const [selectedTab, setSelectedTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'overview');
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -416,6 +419,7 @@ const AdminPanel: React.FC = () => {
           {isAdmin && <TabsTrigger value="marketplace"><ShoppingBag className="h-4 w-4 mr-1" />Маркетплейс</TabsTrigger>}
           {isAdmin && <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" />Реклама</TabsTrigger>}
           {isAdmin && <TabsTrigger value="verification"><Shield className="h-4 w-4 mr-1" />Vérification</TabsTrigger>}
+          {isAdmin && <TabsTrigger value="work"><Briefcase className="h-4 w-4 mr-1" />YAT Work</TabsTrigger>}
           {isSuperAdmin && <TabsTrigger value="superadmin"><Crown className="h-4 w-4 mr-1" />Super Admin</TabsTrigger>}
           <TabsTrigger value="journal"><History className="h-4 w-4 mr-1" />{t4('journal')}</TabsTrigger>
         </TabsList>
@@ -430,6 +434,12 @@ const AdminPanel: React.FC = () => {
           <Card className="border-dashed"><CardContent className="p-4 text-sm"><p className="font-medium mb-1">{t4('permsTitle')}</p><p className="text-muted-foreground">{isAdmin ? t4('permsAdmin') : t4('permsMod')}</p></CardContent></Card>
           <AuditLogPanel />
         </TabsContent>
+
+        {isAdmin && workAdminId && (
+          <TabsContent value="work" className="space-y-4">
+            <WorkAdminPanel adminId={workAdminId} />
+          </TabsContent>
+        )}
 
         <TabsContent value="verification" className="space-y-4">
           <VerificationRequestsPanel />

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import DeclarationBadge from '@/components/work/DeclarationBadge';
 import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -17,6 +18,8 @@ const PublicCV: React.FC = () => {
 
   useEffect(() => { load(); }, [slug]);
 
+  const verified = (type: string, id: string) => (extras?.verifications ?? []).find((v: any) => v.item_type === type && v.item_id === id) ?? null;
+
   const load = async () => {
     setLoading(true);
     const { data: resume } = await supabase.from('talent_resumes').select('*').eq('slug', slug).eq('is_public', true).maybeSingle();
@@ -24,17 +27,18 @@ const PublicCV: React.FC = () => {
     setData(resume);
 
     const uid = resume.user_id;
-    const [p, ed, ac, sk, md, ex] = await Promise.all([
+    const [p, ed, ac, sk, md, ex, vf] = await Promise.all([
       supabase.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', uid).single(),
       (supabase.from('talent_education') as any).select('*').eq('user_id', uid).order('start_year', { ascending: false }),
       supabase.from('talent_achievements').select('*').eq('user_id', uid).order('date', { ascending: false }),
       supabase.from('user_skills').select('*, skills(name, category)').eq('user_id', uid),
       supabase.from('talent_media').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(8),
       (supabase.from('talent_experiences') as any).select('*').eq('user_id', uid).order('start_date', { ascending: false }),
+      (supabase.from('cv_verifications') as any).select('item_type, item_id, status, organization_name, decided_role, decided_at').eq('talent_id', uid).eq('status', 'approved'),
     ]);
     setExtras({
       profile: p.data ? { ...(p.data as any), ...((await getProfileContacts([uid]))[uid] || {}) } : null, education: ed.data || [], achievements: ac.data || [],
-      skills: sk.data || [], media: md.data || [], experiences: ex.data || [], languages: [],
+      skills: sk.data || [], media: md.data || [], experiences: ex.data || [], languages: [], verifications: vf.data || [],
     });
     setLoading(false);
   };
@@ -96,9 +100,10 @@ const PublicCV: React.FC = () => {
                 {extras.experiences.map((e: any) => (
                   <div key={e.id}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="font-semibold">{e.position} <span className="font-normal text-muted-foreground">— {e.company}</span></h3>
+                      <h3 className="font-semibold">{e.title}{e.organization && <span className="font-normal text-muted-foreground"> — {e.organization}</span>}</h3>
                       <span className="text-xs text-muted-foreground">{e.start_date ? new Date(e.start_date).getFullYear() : ''}{e.is_current ? ' - présent' : e.end_date ? ` - ${new Date(e.end_date).getFullYear()}` : ''}</span>
                     </div>
+                    <DeclarationBadge verification={verified('experience', e.id)} details hideDeclared />
                     {e.description && <p className="text-sm text-muted-foreground mt-1">{e.description}</p>}
                   </div>
                 ))}
@@ -114,6 +119,7 @@ const PublicCV: React.FC = () => {
                   <div key={e.id}>
                     <h3 className="font-semibold text-sm">{[e.degree, e.field_of_study].filter(Boolean).join(' — ') || e.institution}</h3>
                     <p className="text-xs text-muted-foreground">{e.institution} {e.start_year ? `• ${e.start_year}${e.is_current ? ' - présent' : e.end_year ? ` - ${e.end_year}` : ''}` : ''}</p>
+                    <DeclarationBadge verification={verified('education', e.id)} details hideDeclared />
                   </div>
                 ))}
               </div>
@@ -136,7 +142,7 @@ const PublicCV: React.FC = () => {
                 {extras.achievements.map((a: any) => (
                   <li key={a.id} className="text-sm flex items-start gap-2">
                     <span className="text-primary mt-1">•</span>
-                    <span>{a.title}{a.level ? ` — ${a.level}` : ''}{a.date ? ` (${new Date(a.date).getFullYear()})` : ''}</span>
+                    <span>{a.title}{a.level ? ` — ${a.level}` : ''}{a.date ? ` (${new Date(a.date).getFullYear()})` : ''} <DeclarationBadge verification={verified('achievement', a.id)} hideDeclared /></span>
                   </li>
                 ))}
               </ul>

@@ -19,6 +19,8 @@ import AptitudeTest from "./pages/AptitudeTest";
 import Events from "./pages/Events";
 import OnlineTV from "./pages/OnlineTV";
 import Work from "./pages/Work";
+import WorkCv from "./pages/WorkCv";
+import WorkEmployer from "./pages/WorkEmployer";
 import Learning from "./pages/Learning";
 import Live from "./pages/Live";
 import Search from "./pages/Search";
@@ -114,6 +116,8 @@ const App = () => {
                 <Route path="/live" element={<Live />} />
                 <Route path="/media" element={<Media />} />
                 <Route path="/work" element={<Work />} />
+                <Route path="/work/cv" element={<WorkCv />} />
+                <Route path="/work/employer" element={<WorkEmployer />} />
                 <Route path="/learning" element={<Learning />} />
                 <Route path="/talents-around-me" element={<TalentsAroundMe />} />
                 <Route path="/yat-coin" element={<YatCoin />} />

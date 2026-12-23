@@ -4,13 +4,29 @@ import { Card } from '@/components/ui/card';
 import { Briefcase, Building, Sparkles, Target, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useWorkT } from '@/i18n/work';
+import { Link } from 'react-router-dom';
+import { FileText, Users } from 'lucide-react';
 
 const WorkHubEntry: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { tw } = useWorkT();
 
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Card className="flex items-start gap-3 p-4">
+          <FileText className="mt-1 h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+          <div className="min-w-0 flex-1"><h3 className="font-semibold">{tw('hubCv')}</h3><p className="text-sm text-muted-foreground">{tw('hubCvDesc')}</p>
+            <Button asChild size="sm" className="mt-3"><Link to="/work/cv">{tw('hubOpen')}</Link></Button></div>
+        </Card>
+        <Card className="flex items-start gap-3 p-4">
+          <Users className="mt-1 h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+          <div className="min-w-0 flex-1"><h3 className="font-semibold">{tw('hubEmployer')}</h3><p className="text-sm text-muted-foreground">{tw('hubEmployerDesc')}</p>
+            <Button asChild size="sm" variant="outline" className="mt-3"><Link to="/work/employer">{tw('hubOpen')}</Link></Button></div>
+        </Card>
+      </div>
       <div className="text-center mb-6">
         <h2 className="text-2xl font-bold mb-2">{t('work.title') || 'YAT Work'}</h2>
         <p className="text-muted-foreground max-w-2xl mx-auto">{t('work.subtitle')}</p>
