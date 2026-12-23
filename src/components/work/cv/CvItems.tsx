@@ -60,6 +60,55 @@ export const CV_CONFIG: Record<CvTarget, Config> = {
   },
 };
 
+/** Empty form for a CV item, or the form filled from an existing row. Shared with the administration editor. */
+export const cvFormFromRow = (type: CvTarget, row?: any | null): Record<string, any> =>
+  Object.fromEntries(CV_CONFIG[type].fields.map((f) => [f.name, row?.[f.name] ?? (f.kind === 'check' ? false : '')]));
+
+/** Turns the form into the row to store, with the same normalisation for members and administration. */
+export const buildCvPayload = (type: CvTarget, form: Record<string, any>): Record<string, any> => {
+  const payload: Record<string, any> = {};
+  CV_CONFIG[type].fields.forEach((f) => {
+    const value = form[f.name];
+    if (f.kind === 'check') payload[f.name] = !!value;
+    else if (f.kind === 'year') payload[f.name] = value === '' || value == null ? null : Number(value);
+    else payload[f.name] = typeof value === 'string' && value.trim() === '' ? null : typeof value === 'string' ? value.trim() : value;
+  });
+  if (payload.is_current) { if ('end_date' in payload) payload.end_date = null; if ('end_year' in payload) payload.end_year = null; }
+  if (type === 'education' && !payload.education_type) payload.education_type = 'other';
+  return payload;
+};
+
+/** The fields of a CV item form, used by the member's CV editor and by the administration. */
+export const CvFormFields: React.FC<{ type: CvTarget; form: Record<string, any>; onChange: (name: string, value: any) => void }> = ({ type, form, onChange }) => {
+  const config = CV_CONFIG[type];
+  const { tw } = useWorkT();
+  return <>{config.fields.map((f) => {
+              const id = `cv-${type}-${f.name}`;
+              const wide = f.full ? 'sm:col-span-2' : '';
+              if (f.kind === 'check') return (
+                <div key={f.name} className={`flex items-center gap-2 ${wide}`}>
+                  <Checkbox id={id} checked={!!form[f.name]} onCheckedChange={(checked) => onChange(f.name, checked === true)} />
+                  <Label htmlFor={id}>{tw(f.label)}</Label>
+                </div>
+              );
+              return (
+                <div key={f.name} className={`space-y-1 ${wide}`}>
+                  <Label htmlFor={id}>{tw(f.label)}{f.required ? ' *' : ''}</Label>
+                  {f.kind === 'textarea' ? <Textarea id={id} rows={3} maxLength={1500} value={form[f.name] ?? ''} onChange={(e) => onChange(f.name, e.target.value)} />
+                    : f.kind === 'select' ? (
+                      <Select value={form[f.name] || undefined} onValueChange={(value) => onChange(f.name, value)}>
+                        <SelectTrigger id={id}><SelectValue placeholder="—" /></SelectTrigger>
+                        <SelectContent>{f.options!.map((o) => <SelectItem key={o} value={o}>{tw(`${f.optionPrefix}${o}`)}</SelectItem>)}</SelectContent>
+                      </Select>
+                    ) : <Input id={id} required={f.required} maxLength={200} type={f.kind === 'date' ? 'date' : f.kind === 'year' ? 'number' : f.kind === 'url' ? 'url' : 'text'}
+                        min={f.kind === 'year' ? 1940 : undefined} max={f.kind === 'year' ? 2100 : undefined}
+                        disabled={(f.name === 'end_date' || f.name === 'end_year') && !!form.is_current}
+                        value={form[f.name] ?? ''} onChange={(e) => onChange(f.name, e.target.value)} />}
+                </div>
+              );
+            })}</>;
+};
+
 const SOURCE_KEY: Record<string, string> = { manual: 'srcManual', yat_learning: 'srcLearning', yat_work: 'srcWork', yat_events: 'srcEvents' };
 
 interface SectionProps { type: CvTarget; userId: string; rows: any[]; verifications: any[] }
@@ -78,7 +127,7 @@ const CvItems: React.FC<SectionProps> = ({ type, userId, rows, verifications }) 
   const fail = (error: any) => toast({ title: tw('saveError'), description: error?.message, variant: 'destructive' });
 
   const openForm = (row: any | null) => {
-    setForm(Object.fromEntries(config.fields.map((f) => [f.name, row?.[f.name] ?? (f.kind === 'check' ? false : '')])));
+    setForm(cvFormFromRow(type, row));
     setEditing(row ?? {});
   };
 
@@ -86,15 +135,7 @@ const CvItems: React.FC<SectionProps> = ({ type, userId, rows, verifications }) 
     event.preventDefault();
     setSaving(true);
     try {
-      const payload: Record<string, any> = {};
-      config.fields.forEach((f) => {
-        const value = form[f.name];
-        if (f.kind === 'check') payload[f.name] = !!value;
-        else if (f.kind === 'year') payload[f.name] = value === '' || value == null ? null : Number(value);
-        else payload[f.name] = typeof value === 'string' && value.trim() === '' ? null : typeof value === 'string' ? value.trim() : value;
-      });
-      if (payload.is_current) { if ('end_date' in payload) payload.end_date = null; if ('end_year' in payload) payload.end_year = null; }
-      if (type === 'education' && !payload.education_type) payload.education_type = 'other';
+      const payload = buildCvPayload(type, form);
       const { error } = editing?.id
         ? await db.from(config.table).update(payload).eq('id', editing.id)
         : await db.from(config.table).insert({ ...payload, user_id: userId });
@@ -182,31 +223,7 @@ const CvItems: React.FC<SectionProps> = ({ type, userId, rows, verifications }) 
             <DialogDescription>{editing?.id ? tw('correctionNote') : tw('declareNote')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
-            {config.fields.map((f) => {
-              const id = `cv-${type}-${f.name}`;
-              const wide = f.full ? 'sm:col-span-2' : '';
-              if (f.kind === 'check') return (
-                <div key={f.name} className={`flex items-center gap-2 ${wide}`}>
-                  <Checkbox id={id} checked={!!form[f.name]} onCheckedChange={(checked) => setForm((s) => ({ ...s, [f.name]: checked === true }))} />
-                  <Label htmlFor={id}>{tw(f.label)}</Label>
-                </div>
-              );
-              return (
-                <div key={f.name} className={`space-y-1 ${wide}`}>
-                  <Label htmlFor={id}>{tw(f.label)}{f.required ? ' *' : ''}</Label>
-                  {f.kind === 'textarea' ? <Textarea id={id} rows={3} maxLength={1500} value={form[f.name] ?? ''} onChange={(e) => setForm((s) => ({ ...s, [f.name]: e.target.value }))} />
-                    : f.kind === 'select' ? (
-                      <Select value={form[f.name] || undefined} onValueChange={(value) => setForm((s) => ({ ...s, [f.name]: value }))}>
-                        <SelectTrigger id={id}><SelectValue placeholder="—" /></SelectTrigger>
-                        <SelectContent>{f.options!.map((o) => <SelectItem key={o} value={o}>{tw(`${f.optionPrefix}${o}`)}</SelectItem>)}</SelectContent>
-                      </Select>
-                    ) : <Input id={id} required={f.required} maxLength={200} type={f.kind === 'date' ? 'date' : f.kind === 'year' ? 'number' : f.kind === 'url' ? 'url' : 'text'}
-                        min={f.kind === 'year' ? 1940 : undefined} max={f.kind === 'year' ? 2100 : undefined}
-                        disabled={(f.name === 'end_date' || f.name === 'end_year') && !!form.is_current}
-                        value={form[f.name] ?? ''} onChange={(e) => setForm((s) => ({ ...s, [f.name]: e.target.value }))} />}
-                </div>
-              );
-            })}
+            <CvFormFields type={type} form={form} onChange={(name, value) => setForm((st) => ({ ...st, [name]: value }))} />
             <DialogFooter className="sm:col-span-2">
               <Button type="button" variant="outline" onClick={() => setEditing(null)}>{tw('cancel')}</Button>
               <Button type="submit" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{tw('save')}</Button>

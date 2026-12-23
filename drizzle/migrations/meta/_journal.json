@@ -71,6 +71,13 @@
       "when": 1798033592007,
       "tag": "0009_yat_work_cv_verification_matching",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798038333389,
+      "tag": "0010_profile_change_history",
+      "breakpoints": true
     }
   ]
 }

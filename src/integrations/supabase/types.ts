@@ -2520,6 +2520,64 @@ export type Database = {
           },
         ]
       }
+      profile_change_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_role: string
+          after: Json | null
+          before: Json | null
+          changed_fields: string[]
+          created_at: string
+          id: string
+          item_id: string | null
+          profile_id: string
+          section: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_role: string
+          after?: Json | null
+          before?: Json | null
+          changed_fields?: string[]
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          profile_id: string
+          section: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_role?: string
+          after?: Json | null
+          before?: Json | null
+          changed_fields?: string[]
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          profile_id?: string
+          section?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_change_history_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_change_history_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profile_sources: {
         Row: {
           auto_import_posts: boolean

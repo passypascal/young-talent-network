@@ -1,5 +1,14 @@
 # Roadmap
 
+## Demande en cours — Administration des profils (super administrateur)
+- [x] Onglet « Profils » réservé au super administrateur : recherche, création par invitation, informations, parcours, publications, photos et documents, compte, historique.
+- [x] Aperçu avant chaque enregistrement ; historique (auteur, date, champs) ; restauration des modifications et des éléments supprimés ; notification du titulaire.
+- [x] Lien temporaire de réinitialisation envoyé au titulaire ; aucun mot de passe visible ni journalisé ; rôles en lecture seule dans cet espace.
+- [x] Les administrateurs simples gardent leur édition de base (choix du propriétaire).
+- Non vérifié pour ne contacter personne : envoi réel d'une invitation et d'un lien de réinitialisation ; accès avec un compte administrateur simple ou modérateur (contrôlé par les règles de la base, pas essayé avec ces comptes).
+- Limites : notifications au titulaire en français seulement ; publications non restaurables ; les fichiers ajoutés sont accessibles par leur lien comme le reste du portfolio.
+- Constaté, hors demande : la liste Marketplace du panneau d'administration échoue au chargement (erreur 400).
+
 ## Demande en cours — YAT Work (CV, vérification, employeurs)
 - [x] Éditeur de CV /work/cv : expériences, formations et diplômes, réalisations et certifications, compétences, langues, portfolio, préférences ; visibilité par élément ; import sans doublon depuis YAT Learning, YAT Work et YAT Events.
 - [x] Vérification : En attente / Approuvée / Non approuvée, annuaire vérifié, organisation inconnue vers l'équipe YAT, motif de refus, correction, contestation, historique.

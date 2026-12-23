@@ -1,5 +1,7 @@
 import SuperAdminPanel from '@/components/admin/SuperAdminPanel';
-import { Crown, Briefcase } from 'lucide-react';
+import ProfileManager from '@/components/admin/profiles/ProfileManager';
+import { usePA } from '@/i18n/profileAdmin';
+import { Crown, Briefcase, UserCog } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import AuditLogPanel from '@/components/admin/AuditLogPanel';
 import { useConnectedT4 } from '@/i18n/connected4';
@@ -34,6 +36,7 @@ const AdminPanel: React.FC = () => {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const isAdmin = currentUserRole === 'admin' || isSuperAdmin;
   const t4 = useConnectedT4();
+  const { tp } = usePA();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
   const [posts, setPosts] = useState<any[]>([]);
@@ -420,9 +423,16 @@ const AdminPanel: React.FC = () => {
           {isAdmin && <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" />Реклама</TabsTrigger>}
           {isAdmin && <TabsTrigger value="verification"><Shield className="h-4 w-4 mr-1" />Vérification</TabsTrigger>}
           {isAdmin && <TabsTrigger value="work"><Briefcase className="h-4 w-4 mr-1" />YAT Work</TabsTrigger>}
+          {isSuperAdmin && <TabsTrigger value="profiles"><UserCog className="h-4 w-4 mr-1" />{tp('adminTab')}</TabsTrigger>}
           {isSuperAdmin && <TabsTrigger value="superadmin"><Crown className="h-4 w-4 mr-1" />Super Admin</TabsTrigger>}
           <TabsTrigger value="journal"><History className="h-4 w-4 mr-1" />{t4('journal')}</TabsTrigger>
         </TabsList>
+
+        {isSuperAdmin && (
+          <TabsContent value="profiles">
+            <ProfileManager onManageRoles={() => setSelectedTab('users')} />
+          </TabsContent>
+        )}
 
         {isSuperAdmin && (
           <TabsContent value="superadmin" className="space-y-4">
