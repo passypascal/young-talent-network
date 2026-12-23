@@ -46,7 +46,7 @@ const MemberWorkspace: React.FC<{ userId: string; actorId: string; onBack: () =>
       ]);
       const row = must(profile) as unknown as Record<string, any> | null;
       return {
-        profile: row ? { ...row, phone: contacts[userId]?.phone ?? null } : null,
+        profile: (row ? { ...row, phone: contacts[userId]?.phone ?? null } : null) as Record<string, any> | null,
         experiences: (must(experiences) ?? []) as any[], education: (must(education) ?? []) as any[], achievements: (must(achievements) ?? []) as any[],
         documents: (must(media) ?? []) as any[], posts: (must(posts) ?? []) as any[],
       };
