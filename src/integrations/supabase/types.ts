@@ -968,6 +968,129 @@ export type Database = {
           },
         ]
       }
+      cv_verification_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_role: string
+          created_at: string
+          id: string
+          note: string | null
+          verification_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_role: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          verification_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_role?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          verification_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cv_verification_events_verification_id_fkey"
+            columns: ["verification_id"]
+            isOneToOne: false
+            referencedRelation: "cv_verifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cv_verifications: {
+        Row: {
+          contest_note: string | null
+          contested_at: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decided_role: string | null
+          id: string
+          item_id: string
+          item_type: string
+          organization_name: string
+          organization_user_id: string | null
+          reason: string | null
+          status: string
+          talent_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          contest_note?: string | null
+          contested_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decided_role?: string | null
+          id?: string
+          item_id: string
+          item_type: string
+          organization_name: string
+          organization_user_id?: string | null
+          reason?: string | null
+          status?: string
+          talent_id: string
+          updated_at?: string
+        }
+        Update: {
+          contest_note?: string | null
+          contested_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decided_role?: string | null
+          id?: string
+          item_id?: string
+          item_type?: string
+          organization_name?: string
+          organization_user_id?: string | null
+          reason?: string | null
+          status?: string
+          talent_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cv_verifications_organization_user_id_fkey"
+            columns: ["organization_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cv_verifications_organization_user_id_fkey"
+            columns: ["organization_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cv_verifications_talent_id_fkey"
+            columns: ["talent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cv_verifications_talent_id_fkey"
+            columns: ["talent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_attendees: {
         Row: {
           created_at: string
@@ -1184,51 +1307,72 @@ export type Database = {
         Row: {
           application_deadline: string | null
           benefits: string[] | null
+          city: string | null
           community_id: string | null
+          country: string | null
           created_at: string
           description: string
+          experience_level: string | null
           id: string
           job_type: string | null
           location: string | null
+          min_experience_years: number | null
           organization_id: string
+          required_skills: string[]
           requirements: string[] | null
           salary_range: string | null
+          start_availability: string | null
           status: string | null
           title: string
           updated_at: string
+          work_mode: string | null
         }
         ComputedFields: never
         Insert: {
           application_deadline?: string | null
           benefits?: string[] | null
+          city?: string | null
           community_id?: string | null
+          country?: string | null
           created_at?: string
           description: string
+          experience_level?: string | null
           id?: string
           job_type?: string | null
           location?: string | null
+          min_experience_years?: number | null
           organization_id: string
+          required_skills?: string[]
           requirements?: string[] | null
           salary_range?: string | null
+          start_availability?: string | null
           status?: string | null
           title: string
           updated_at?: string
+          work_mode?: string | null
         }
         Update: {
           application_deadline?: string | null
           benefits?: string[] | null
+          city?: string | null
           community_id?: string | null
+          country?: string | null
           created_at?: string
           description?: string
+          experience_level?: string | null
           id?: string
           job_type?: string | null
           location?: string | null
+          min_experience_years?: number | null
           organization_id?: string
+          required_skills?: string[]
           requirements?: string[] | null
           salary_range?: string | null
+          start_availability?: string | null
           status?: string | null
           title?: string
           updated_at?: string
+          work_mode?: string | null
         }
         Relationships: [
           {
@@ -2733,8 +2877,11 @@ export type Database = {
           external_link: string | null
           id: string
           level: string | null
+          source: string
+          source_ref: string | null
           title: string
           user_id: string
+          visibility: string
         }
         ComputedFields: never
         Insert: {
@@ -2746,8 +2893,11 @@ export type Database = {
           external_link?: string | null
           id?: string
           level?: string | null
+          source?: string
+          source_ref?: string | null
           title: string
           user_id: string
+          visibility?: string
         }
         Update: {
           achievement_type?: string | null
@@ -2758,8 +2908,11 @@ export type Database = {
           external_link?: string | null
           id?: string
           level?: string | null
+          source?: string
+          source_ref?: string | null
           title?: string
           user_id?: string
+          visibility?: string
         }
         Relationships: []
       }
@@ -2774,8 +2927,11 @@ export type Database = {
           id: string
           institution: string
           is_current: boolean | null
+          source: string
+          source_ref: string | null
           start_year: number | null
           user_id: string
+          visibility: string
         }
         ComputedFields: never
         Insert: {
@@ -2788,8 +2944,11 @@ export type Database = {
           id?: string
           institution: string
           is_current?: boolean | null
+          source?: string
+          source_ref?: string | null
           start_year?: number | null
           user_id: string
+          visibility?: string
         }
         Update: {
           created_at?: string
@@ -2801,8 +2960,11 @@ export type Database = {
           id?: string
           institution?: string
           is_current?: boolean | null
+          source?: string
+          source_ref?: string | null
           start_year?: number | null
           user_id?: string
+          visibility?: string
         }
         Relationships: []
       }
@@ -2816,10 +2978,14 @@ export type Database = {
           id: string
           is_current: boolean
           organization: string | null
+          organization_user_id: string | null
+          source: string
+          source_ref: string | null
           start_date: string | null
           title: string
           updated_at: string
           user_id: string
+          visibility: string
         }
         ComputedFields: never
         Insert: {
@@ -2831,10 +2997,14 @@ export type Database = {
           id?: string
           is_current?: boolean
           organization?: string | null
+          organization_user_id?: string | null
+          source?: string
+          source_ref?: string | null
           start_date?: string | null
           title: string
           updated_at?: string
           user_id: string
+          visibility?: string
         }
         Update: {
           city?: string | null
@@ -2845,12 +3015,31 @@ export type Database = {
           id?: string
           is_current?: boolean
           organization?: string | null
+          organization_user_id?: string | null
+          source?: string
+          source_ref?: string | null
           start_date?: string | null
           title?: string
           updated_at?: string
           user_id?: string
+          visibility?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "talent_experiences_organization_user_id_fkey"
+            columns: ["organization_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "talent_experiences_organization_user_id_fkey"
+            columns: ["organization_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       talent_media: {
         Row: {
@@ -3268,6 +3457,79 @@ export type Database = {
         }
         Relationships: []
       }
+      talent_work_preferences: {
+        Row: {
+          available_from: string | null
+          contract_types: string[]
+          created_at: string
+          desired_roles: string[]
+          experience_years: number | null
+          open_to_relocation: boolean
+          preferred_locations: string[]
+          salary_expectation: string | null
+          share_availability: boolean
+          share_languages: boolean
+          share_skills: boolean
+          updated_at: string
+          user_id: string
+          visible_since: string | null
+          visible_to_employers: boolean
+          work_modes: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          available_from?: string | null
+          contract_types?: string[]
+          created_at?: string
+          desired_roles?: string[]
+          experience_years?: number | null
+          open_to_relocation?: boolean
+          preferred_locations?: string[]
+          salary_expectation?: string | null
+          share_availability?: boolean
+          share_languages?: boolean
+          share_skills?: boolean
+          updated_at?: string
+          user_id: string
+          visible_since?: string | null
+          visible_to_employers?: boolean
+          work_modes?: string[]
+        }
+        Update: {
+          available_from?: string | null
+          contract_types?: string[]
+          created_at?: string
+          desired_roles?: string[]
+          experience_years?: number | null
+          open_to_relocation?: boolean
+          preferred_locations?: string[]
+          salary_expectation?: string | null
+          share_availability?: boolean
+          share_languages?: boolean
+          share_skills?: boolean
+          updated_at?: string
+          user_id?: string
+          visible_since?: string | null
+          visible_to_employers?: boolean
+          work_modes?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "talent_work_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "talent_work_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_badges: {
         Row: {
           badge_name: string
@@ -3570,6 +3832,82 @@ export type Database = {
         }
         Relationships: []
       }
+      work_contacts: {
+        Row: {
+          created_at: string
+          employer_id: string
+          id: string
+          job_id: string | null
+          kind: string
+          message: string
+          responded_at: string | null
+          status: string
+          talent_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employer_id: string
+          id?: string
+          job_id?: string | null
+          kind: string
+          message?: string
+          responded_at?: string | null
+          status?: string
+          talent_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          employer_id?: string
+          id?: string
+          job_id?: string | null
+          kind?: string
+          message?: string
+          responded_at?: string | null
+          status?: string
+          talent_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_contacts_employer_id_fkey"
+            columns: ["employer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_contacts_employer_id_fkey"
+            columns: ["employer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_contacts_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "job_postings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_contacts_talent_id_fkey"
+            columns: ["talent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_contacts_talent_id_fkey"
+            columns: ["talent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       yat_categories: {
         Row: {
           color: string | null
@@ -3814,6 +4152,10 @@ export type Database = {
       can_manage_content: { Args: Record<PropertyKey, never>; Returns: boolean }
       community_role: { Args: { _community: string }; Returns: string }
       community_visible: { Args: { _community: string }; Returns: boolean }
+      contest_cv_verification: {
+        Args: { _id: string; _note: string }
+        Returns: undefined
+      }
       create_conversation_with_participant: {
         Args: { _other_user_id: string }
         Returns: string
@@ -3821,6 +4163,77 @@ export type Database = {
       create_group_conversation: {
         Args: { _name: string; _user_ids: string[] }
         Returns: string
+      }
+      cv_item_summary: {
+        Args: { _id: string; _type: string }
+        Returns: {
+          org: string
+          owner: string
+          period: string
+          title: string
+          visibility: string
+        }[]
+      }
+      cv_item_visibility: {
+        Args: { _id: string; _type: string }
+        Returns: string
+      }
+      cv_verification_queue: {
+        Args: { _scope: string }
+        Returns: {
+          contest_note: string
+          contested_at: string
+          created_at: string
+          decided_at: string
+          decided_role: string
+          id: string
+          item_id: string
+          item_type: string
+          organization_name: string
+          organization_user_id: string
+          period: string
+          reason: string
+          status: string
+          talent_id: string
+          talent_name: string
+          title: string
+        }[]
+      }
+      decide_cv_verification: {
+        Args: { _approve: boolean; _id: string; _reason: string }
+        Returns: undefined
+      }
+      employer_talent_search: {
+        Args: {
+          _availability?: string
+          _contract_type?: string
+          _country?: string
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _skills?: string[]
+          _work_mode?: string
+        }
+        Returns: {
+          availability: string
+          available_from: string
+          avatar_url: string
+          city: string
+          contract_types: string[]
+          country: string
+          desired_roles: string[]
+          experience_count: number
+          experience_years: number
+          id: string
+          languages: string[]
+          matched_skills: number
+          name: string
+          professional_title: string
+          skills: string[]
+          total_count: number
+          verified_count: number
+          work_modes: string[]
+        }[]
       }
       find_profile_by_email: {
         Args: { _email: string }
@@ -3852,7 +4265,9 @@ export type Database = {
         Args: { _conversation_id: string; _user_id: string }
         Returns: boolean
       }
+      is_employer: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_verified_org: { Args: { _id: string }; Returns: boolean }
       push_notification: {
         Args: {
           _actor: string
@@ -3862,6 +4277,23 @@ export type Database = {
           _type: string
           _user: string
         }
+        Returns: undefined
+      }
+      request_cv_verification: {
+        Args: {
+          _item_id: string
+          _item_type: string
+          _org_name: string
+          _org_user_id: string
+        }
+        Returns: string
+      }
+      respond_work_contact: {
+        Args: { _id: string; _status: string }
+        Returns: undefined
+      }
+      set_job_application_status: {
+        Args: { _id: string; _status: string }
         Returns: undefined
       }
       sync_linked_account: { Args: { _link_id: string }; Returns: undefined }
