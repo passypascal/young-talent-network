@@ -1,5 +1,6 @@
 import SuperAdminPanel from '@/components/admin/SuperAdminPanel';
 import ProfileManager from '@/components/admin/profiles/ProfileManager';
+import CreateProfileDialog from '@/components/admin/profiles/CreateProfileDialog';
 import { usePA } from '@/i18n/profileAdmin';
 import { Crown, Briefcase, UserCog } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
@@ -46,6 +47,7 @@ const AdminPanel: React.FC = () => {
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setWorkAdminId(data.user?.id ?? null)); }, []);
   const [selectedTab, setSelectedTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'overview');
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [createUserOpen, setCreateUserOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>('user');
   const [weeklyGrowth, setWeeklyGrowth] = useState(0);
@@ -349,6 +351,11 @@ const AdminPanel: React.FC = () => {
             </p>
           </div>
         </div>
+        {isSuperAdmin && (
+          <Button className="gap-2" onClick={() => setCreateUserOpen(true)}>
+            <UserPlus className="h-4 w-4" aria-hidden="true" />{tp('createUser')}
+          </Button>
+        )}
         <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
           <DialogTrigger asChild>
             <Button variant="outline"><UserPlus className="h-4 w-4 mr-2" />{t('admin.assignRole') || 'Assign Role'}</Button>
@@ -409,6 +416,22 @@ const AdminPanel: React.FC = () => {
           </Card>
         ))}
       </div>
+
+      {isSuperAdmin && (
+        <CreateProfileDialog
+          open={createUserOpen}
+          onClose={() => setCreateUserOpen(false)}
+          onCreated={(id) => {
+            const params = new URLSearchParams(window.location.search);
+            params.set('tab', 'profiles');
+            params.set('member', id);
+            params.set('view', 'info');
+            params.delete('q');
+            setSelectedTab('profiles');
+            navigate(`/admin?${params.toString()}`);
+          }}
+        />
+      )}
 
       {/* Tabs */}
       <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-4">
