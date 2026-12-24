@@ -13,7 +13,7 @@ import { checkNewPassword, mustChangePassword } from '../../supabase/functions/_
  * Covers the whole app while the signed-in account still uses a temporary password set by the administration.
  * The change itself is done by the account-password function, which checks the flag again on the server.
  */
-const PasswordChangeGate: React.FC = () => {
+const PasswordChangeGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { tp } = usePA();
   const { toast } = useToast();
   const [user, setUser] = useState<User | null>(null);
@@ -24,11 +24,11 @@ const PasswordChangeGate: React.FC = () => {
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
-    void supabase.auth.getSession().then(({ data: s }) => setUser(s.session?.user ?? null));
+    void supabase.auth.getUser().then(({ data: s }) => setUser(s.user ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (!mustChangePassword(user)) return null;
+  if (!mustChangePassword(user)) return <>{children}</>;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

@@ -1,5 +1,14 @@
 # Roadmap
 
+## Demande en cours — Mots de passe temporaires
+- [x] Création de comptes Talent / Organisation / Agent par invitation ou mot de passe temporaire ; confirmation avant action.
+- [x] Mot de passe temporaire généré par le service sécurisé, affiché une fois ; changement exigé dans l’application à la prochaine connexion.
+- [x] Actions réservées au super administrateur, journal sans mot de passe, rôles inchangés.
+- [x] Création, remplacement, refus de l’ancien mot de passe, changement obligatoire, refus serveur et reconnexion vérifiés dans l’aperçu.
+- [x] Restriction de lecture et d’écriture en base avant changement du mot de passe ; accès rétabli après remplacement.
+- Le compte d’essai « Essai mot de passe temporaire » (temp-password-check-20261223@yat.test) reste créé, sans rôle ni activité métier. Aucun e-mail envoyé.
+- Non essayé : livraison réelle du lien de réinitialisation ou d’une invitation, pour ne contacter personne.
+
 ## Demande en cours — Administration des profils (super administrateur)
 - [x] Onglet « Profils » réservé au super administrateur : recherche, création par invitation, informations, parcours, publications, photos et documents, compte, historique.
 - [x] Aperçu avant chaque enregistrement ; historique (auteur, date, champs) ; restauration des modifications et des éléments supprimés ; notification du titulaire.

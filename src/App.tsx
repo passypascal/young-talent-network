@@ -78,7 +78,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         {/* Blocks the app while the account still uses a temporary password */}
-        <PasswordChangeGate />
+        <PasswordChangeGate>
         
         
         {/* Fixed Navbar */}
@@ -166,6 +166,7 @@ const App = () => {
         
         {/* Mobile Bottom Navigation */}
         <MobileBottomNav />
+        </PasswordChangeGate>
       </TooltipProvider>
       </MusicPlayerProvider>
       </LanguageProvider>

@@ -4326,6 +4326,10 @@ export type Database = {
       is_employer: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_verified_org: { Args: { _id: string }; Returns: boolean }
+      password_change_required: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       push_notification: {
         Args: {
           _actor: string
