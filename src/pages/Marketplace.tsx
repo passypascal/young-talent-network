@@ -1,3 +1,5 @@
+import MarketplaceMedia from '@/components/MarketplaceMedia';
+import { imageUrl, mergeMedia } from '@/lib/marketplaceMedia';
 import MemberShop from '@/components/admin/MemberShop';
 import ContentIdentitySelector from '@/components/admin/ContentIdentitySelector';
 import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
@@ -86,6 +88,10 @@ const Marketplace: React.FC = () => {
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [mediaPreviews, setMediaPreviews] = useState<string[]>([]);
   const [publishing, setPublishing] = useState(false);
+  const [imageLinks, setImageLinks] = useState<string[]>([]);
+  const [urlInput, setUrlInput] = useState('');
+  const [urlError, setUrlError] = useState('');
+  const [checkingImage, setCheckingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchListings = useCallback(async () => {
@@ -129,8 +135,8 @@ const Marketplace: React.FC = () => {
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (mediaFiles.length + files.length > 10) {
-      toast.error('Maximum 10 files allowed');
+    if (mediaFiles.length + imageLinks.length + (editing?.media_urls?.length ?? 0) + files.length > 10) {
+      toast.error(tr('marketMediaLimit'));
       return;
     }
     const newFiles = [...mediaFiles, ...files];
@@ -141,6 +147,27 @@ const Marketplace: React.FC = () => {
       const url = URL.createObjectURL(file);
       setMediaPreviews(prev => [...prev, url]);
     });
+  };
+
+  const addImageLink = async () => {
+    setUrlError('');
+    const url = imageUrl(urlInput);
+    if (!url) { setUrlError(tr('marketUrlInvalid')); return; }
+    if (mediaFiles.length + imageLinks.length + (editing?.media_urls?.length ?? 0) >= 10) { setUrlError(tr('marketMediaLimit')); return; }
+    setCheckingImage(true);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const img = new window.Image();
+        const timer = window.setTimeout(() => { img.src = ''; reject(new Error('timeout')); }, 15000);
+        img.referrerPolicy = 'no-referrer';
+        img.onload = () => { window.clearTimeout(timer); resolve(); };
+        img.onerror = () => { window.clearTimeout(timer); reject(new Error('image')); };
+        img.src = url;
+      });
+      setImageLinks(previous => mergeMedia(previous, [url]));
+      setUrlInput('');
+    } catch { setUrlError(tr('marketImageFailed')); }
+    finally { setCheckingImage(false); }
   };
 
   const removeFile = (index: number) => {
@@ -194,7 +221,7 @@ const Marketplace: React.FC = () => {
         type: formType,
         category: formCategory || 'Other',
         location: formLocation || null,
-        media_urls: [...(editing?.media_urls ?? []), ...uploadedUrls],
+        media_urls: mergeMedia(editing?.media_urls ?? [], [...imageLinks, ...uploadedUrls]),
       };
       const query = supabase.from('marketplace_listings');
       const { error } = editing ? await query.update(payload).eq('id', editing.id) : await query.insert({ ...payload, user_id: ownerId, publication_identity: identity.identity });
@@ -222,7 +249,7 @@ const Marketplace: React.FC = () => {
     setFormStockStatus('in_stock'); setFormCondition('new');
     setFormType('product'); setFormCategory(''); setFormLocation('');
     mediaPreviews.forEach(url => URL.revokeObjectURL(url));
-    setMediaFiles([]); setMediaPreviews([]);
+    setMediaFiles([]); setMediaPreviews([]); setImageLinks([]); setUrlInput(''); setUrlError('');
   };
 
   const filtered = listings.filter(item => {
@@ -245,20 +272,7 @@ const Marketplace: React.FC = () => {
     setParams(next, { replace: true });
   };
 
-  const getMediaPreview = (urls: string[] | null) => {
-    if (!urls || urls.length === 0) return null;
-    const first = urls[0];
-    const isVid = /\.(mp4|webm|mov|avi)$/i.test(first);
-    if (isVid) {
-      return (
-        <video src={first} className="w-full h-full object-cover" muted playsInline
-          onMouseOver={e => (e.target as HTMLVideoElement).play()}
-          onMouseOut={e => { const v = e.target as HTMLVideoElement; v.pause(); v.currentTime = 0; }}
-        />
-      );
-    }
-    return <img src={first} alt="" className="w-full h-full object-cover" />;
-  };
+  const getMediaPreview = (urls: string[] | null, title = '') => <MarketplaceMedia key={(urls ?? []).join('|')} urls={urls} title={title} />;
 
   return (
     <div className="min-h-screen bg-background">
@@ -284,11 +298,11 @@ const Marketplace: React.FC = () => {
                 <DialogHeader><DialogTitle>{editing ? tr('editContent') : t('marketplace.createListing')}</DialogTitle></DialogHeader>
                 <div className="space-y-4 pt-2">
                   {!editing && <ContentIdentitySelector value={identity} onChange={setIdentity} />}
-                  {editing?.media_urls?.length ? <div className="flex gap-2 flex-wrap">{editing.media_urls.map(url => <div key={url} className="relative"><img src={url} alt="" className="h-16 w-16 object-cover rounded" /><Button size="icon" variant="destructive" className="absolute top-0 end-0 h-5 w-5" aria-label={tr('delete')} onClick={() => setEditing({ ...editing, media_urls: editing.media_urls?.filter(x => x !== url) ?? [] })}><X className="h-3 w-3" /></Button></div>)}</div> : null}
+                  {editing?.media_urls?.length ? <div className="flex gap-2 flex-wrap">{editing.media_urls.map(url => <div key={url} className="relative"><div className="h-20 w-24 rounded overflow-hidden bg-muted">{getMediaPreview([url], editing.title)}</div><Button size="icon" variant="destructive" className="absolute top-0 end-0 h-5 w-5" aria-label={tr('delete')} onClick={() => setEditing({ ...editing, media_urls: editing.media_urls?.filter(x => x !== url) ?? [] })}><X className="h-3 w-3" /></Button></div>)}</div> : null}
                   {/* Media Upload */}
                   <div>
                     <Label className="flex items-center gap-2 mb-2">
-                      <Upload className="h-4 w-4" /> Медиа файлы (фото, видео, документы)
+                      <Upload className="h-4 w-4" /> {tr('marketMedia')}
                     </Label>
                     <input
                       ref={fileInputRef}
@@ -298,17 +312,20 @@ const Marketplace: React.FC = () => {
                       onChange={handleFileSelect}
                       className="hidden"
                     />
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors"
-                    >
+                    <button type="button" onClick={() => fileInputRef.current?.click()} className="w-full border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary/50 hover:bg-primary/5 transition-colors">
                       <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                      <p className="text-sm text-muted-foreground">
-                        Нажмите для загрузки или перетащите файлы
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Фото, видео, PDF · до 10 файлов
-                      </p>
+                      <span className="block text-sm text-muted-foreground">{tr('marketUpload')}</span>
+                      <span className="block text-xs text-muted-foreground mt-1">{tr('marketMediaLimit')}</span>
+                    </button>
+                    <div className="mt-3 space-y-2">
+                      <Label htmlFor="market-image-url">{tr('marketImageUrl')}</Label>
+                      <div className="flex gap-2 flex-wrap">
+                        <Input id="market-image-url" type="url" value={urlInput} onChange={e => { setUrlInput(e.target.value); setUrlError(''); }} placeholder="https://…" className="flex-1 min-w-0" disabled={checkingImage} />
+                        <Button type="button" variant="outline" onClick={addImageLink} disabled={checkingImage || !urlInput.trim()}>{checkingImage ? tr('marketCheckingImage') : tr('marketAddImage')}</Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{tr('marketUrlHelp')}</p>
+                      {urlError && <p role="alert" className="text-sm text-destructive">{urlError}</p>}
+                      <div className="flex gap-2 flex-wrap">{imageLinks.map(url => <div key={url} className="relative h-24 w-24 rounded border overflow-hidden">{getMediaPreview([url], formTitle || tr('marketImageUrl'))}<Button type="button" size="icon" variant="destructive" className="absolute top-0 end-0 h-6 w-6" aria-label={tr('delete')} onClick={() => setImageLinks(previous => previous.filter(value => value !== url))}><X className="h-3 w-3" /></Button></div>)}</div>
                     </div>
 
                     {/* File previews */}
@@ -401,7 +418,7 @@ const Marketplace: React.FC = () => {
                     <Label>Localisation</Label>
                     <Input value={formLocation} onChange={e => setFormLocation(e.target.value)} placeholder="Paris, France" />
                   </div>
-                  <Button className="w-full" onClick={handlePublish} disabled={publishing}>
+                  <Button className="w-full" onClick={handlePublish} disabled={publishing || checkingImage}>
                     {publishing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('marketplace.publishing')}</> : t('marketplace.publish')}
                   </Button>
                 </div>
@@ -416,7 +433,7 @@ const Marketplace: React.FC = () => {
           <h2 className="text-base font-bold flex items-center gap-2"><BadgeCheck className="h-5 w-5 text-primary" />{tr('officialShop')}</h2>
           <Button size="sm" variant={certified ? 'default' : 'outline'} aria-pressed={certified} onClick={() => { const next = new URLSearchParams(params); certified ? next.delete('identity') : next.set('identity', 'yat'); setParams(next, { replace: true }); }} className="gap-1.5"><BadgeCheck className="h-4 w-4" />{tr('certifiedFilter')}</Button>
         </div>
-        {official.length ? <div className="flex gap-3 overflow-x-auto pb-2">{official.slice(0, 8).map(item => <Link key={item.id} to={`/marketplace?identity=yat`} className="w-40 shrink-0 rounded-lg border bg-card overflow-hidden hover:border-primary"><div className="aspect-square bg-muted">{getMediaPreview(item.media_urls)}</div><div className="p-2"><p className="text-sm font-medium line-clamp-1">{item.title}</p><p className="text-sm font-bold text-primary">{item.price ?? ''}</p></div></Link>)}</div>
+        {official.length ? <div className="flex gap-3 overflow-x-auto pb-2">{official.slice(0, 8).map(item => <Link key={item.id} to={`/marketplace?identity=yat`} className="w-40 shrink-0 rounded-lg border bg-card overflow-hidden hover:border-primary"><div className="aspect-square bg-muted">{getMediaPreview(item.media_urls, item.title)}</div><div className="p-2"><p className="text-sm font-medium line-clamp-1">{item.title}</p><p className="text-sm font-bold text-primary">{item.price ?? ''}</p></div></Link>)}</div>
           : <p className="text-sm text-muted-foreground rounded-lg border border-dashed p-4">{tr('officialEmpty')}{staff.isAdmin && <> <Link className="text-primary underline" to="/marketplace?official=1">{tr('officialCreate')}</Link></>}</p>}
       </section>; })()}
       {staff.isAdmin && staff.userId && <div className="max-w-5xl mx-auto px-4"><MemberShop userId={staff.userId} identity="yat" /></div>}
@@ -484,7 +501,7 @@ const Marketplace: React.FC = () => {
               return (
               <div key={item.id} className="bg-card border border-border rounded-xl overflow-hidden hover:shadow-lg transition-all group">
                 <div className="h-48 bg-gradient-to-br from-muted to-accent flex items-center justify-center relative overflow-hidden">
-                  {getMediaPreview(item.media_urls) || (
+                  {getMediaPreview(item.media_urls, item.title) || (
                     <ShoppingBag className="h-12 w-12 text-muted-foreground/30" />
                   )}
                   {/* Stock badge top-left */}
