@@ -1,3 +1,4 @@
+import {resolveMedia} from '@/lib/mediaLibrary';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -51,7 +52,7 @@ export function useTalentDashboard(userId: string | null) {
         supabase.from('event_attendees').select('id, status, created_at, events(id, title, start_date, location, is_virtual)').eq('user_id', id).order('created_at', { ascending: false }),
         supabase.from('events').select('id, title, start_date, location, attendees_count').eq('organizer_id', id).order('start_date', { ascending: false }),
         supabase.from('live_streams').select('id, title, category, is_live, viewer_count, started_at, created_at').eq('streamer_id', id).order('created_at', { ascending: false }),
-        supabase.from('talent_media').select('id, title, url, created_at').eq('user_id', id).eq('media_type', 'video').order('created_at', { ascending: false }),
+        supabase.from('talent_media').select('id, title, url, created_at, storage_path, cover_path').eq('user_id', id).eq('media_type', 'video').order('created_at', { ascending: false }),
         supabase.from('agent_talent_contracts').select('id, agent_id, status, start_date, end_date').eq('talent_id', id).order('created_at', { ascending: false }),
         supabase.from('organization_profiles').select('id, company_name, industry, verified').eq('user_id', id).maybeSingle(),
       ]);
@@ -74,7 +75,7 @@ export function useTalentDashboard(userId: string | null) {
         attending: (must(attending) ?? []) as any[],
         organized: (must(organized) ?? []) as any[],
         streams: (must(streams) ?? []) as any[],
-        videos: (must(videos) ?? []) as any[],
+        videos: await Promise.all((must(videos) ?? []).map(resolveMedia)),
         contracts: contractRows.map((c) => ({ ...c, agent_name: agentNames[c.agent_id] ?? null })),
         organization: must(org) as any,
       };

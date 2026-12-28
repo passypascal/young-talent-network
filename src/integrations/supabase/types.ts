@@ -907,6 +907,7 @@ export type Database = {
           id: string
           instructor_id: string
           level: string | null
+          media_ids: string[] | null
           price: number | null
           skills: string[]
           thumbnail_url: string | null
@@ -923,6 +924,7 @@ export type Database = {
           id?: string
           instructor_id: string
           level?: string | null
+          media_ids?: string[] | null
           price?: number | null
           skills?: string[]
           thumbnail_url?: string | null
@@ -938,6 +940,7 @@ export type Database = {
           id?: string
           instructor_id?: string
           level?: string | null
+          media_ids?: string[] | null
           price?: number | null
           skills?: string[]
           thumbnail_url?: string | null
@@ -1154,6 +1157,7 @@ export type Database = {
           latitude: number | null
           location: string | null
           longitude: number | null
+          media_ids: string[] | null
           organizer_id: string
           publication_identity: string
           start_date: string
@@ -1178,6 +1182,7 @@ export type Database = {
           latitude?: number | null
           location?: string | null
           longitude?: number | null
+          media_ids?: string[] | null
           organizer_id: string
           publication_identity?: string
           start_date: string
@@ -1201,6 +1206,7 @@ export type Database = {
           latitude?: number | null
           location?: string | null
           longitude?: number | null
+          media_ids?: string[] | null
           organizer_id?: string
           publication_identity?: string
           start_date?: string
@@ -1470,6 +1476,7 @@ export type Database = {
           id: string
           likes_count: number
           location: string | null
+          media_ids: string[] | null
           media_urls: string[] | null
           original_price: number | null
           price: number
@@ -1493,6 +1500,7 @@ export type Database = {
           id?: string
           likes_count?: number
           location?: string | null
+          media_ids?: string[] | null
           media_urls?: string[] | null
           original_price?: number | null
           price?: number
@@ -1515,6 +1523,7 @@ export type Database = {
           id?: string
           likes_count?: number
           location?: string | null
+          media_ids?: string[] | null
           media_urls?: string[] | null
           original_price?: number | null
           price?: number
@@ -1654,6 +1663,54 @@ export type Database = {
           },
         ]
       }
+      media_follows: {
+        Row: {
+          created_at: string
+          creator_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          creator_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_follows_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_follows_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_follows_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_follows_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       media_likes: {
         Row: {
           created_at: string
@@ -1680,6 +1737,90 @@ export type Database = {
             columns: ["media_id"]
             isOneToOne: false
             referencedRelation: "talent_media"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_playlists: {
+        Row: {
+          created_at: string
+          id: string
+          media_ids: string[]
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          media_ids?: string[]
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          media_ids?: string[]
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_playlists_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_playlists_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_watch_history: {
+        Row: {
+          media_id: string
+          position_seconds: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          media_id: string
+          position_seconds?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          media_id?: string
+          position_seconds?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_watch_history_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "talent_media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_watch_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_watch_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1978,52 +2119,88 @@ export type Database = {
       music_tracks: {
         Row: {
           album_id: string | null
+          artist_name: string | null
           audio_url: string
+          country: string | null
+          cover_path: string | null
           cover_url: string | null
           created_at: string
+          credits: string | null
+          description: string | null
+          download_allowed: boolean
           duration_seconds: number | null
+          featured: boolean
           genre: string | null
           id: string
+          language: string | null
           likes_count: number
+          moderation_status: string
           origin: string
           plays_count: number
+          storage_path: string | null
           style: string | null
+          tags: string[] | null
           title: string
           updated_at: string
           user_id: string
+          visibility: string
         }
         ComputedFields: never
         Insert: {
           album_id?: string | null
+          artist_name?: string | null
           audio_url: string
+          country?: string | null
+          cover_path?: string | null
           cover_url?: string | null
           created_at?: string
+          credits?: string | null
+          description?: string | null
+          download_allowed?: boolean
           duration_seconds?: number | null
+          featured?: boolean
           genre?: string | null
           id?: string
+          language?: string | null
           likes_count?: number
+          moderation_status?: string
           origin?: string
           plays_count?: number
+          storage_path?: string | null
           style?: string | null
+          tags?: string[] | null
           title: string
           updated_at?: string
           user_id: string
+          visibility?: string
         }
         Update: {
           album_id?: string | null
+          artist_name?: string | null
           audio_url?: string
+          country?: string | null
+          cover_path?: string | null
           cover_url?: string | null
           created_at?: string
+          credits?: string | null
+          description?: string | null
+          download_allowed?: boolean
           duration_seconds?: number | null
+          featured?: boolean
           genre?: string | null
           id?: string
+          language?: string | null
           likes_count?: number
+          moderation_status?: string
           origin?: string
           plays_count?: number
+          storage_path?: string | null
           style?: string | null
+          tags?: string[] | null
           title?: string
           updated_at?: string
           user_id?: string
+          visibility?: string
         }
         Relationships: [
           {
@@ -3102,39 +3279,95 @@ export type Database = {
       talent_media: {
         Row: {
           category: string | null
+          country: string | null
+          cover_path: string | null
+          cover_url: string | null
           created_at: string
+          credits: string | null
           description: string | null
+          duration_seconds: number | null
+          featured: boolean
           id: string
+          is_short: boolean
           item_date: string | null
+          language: string | null
           media_type: string
+          moderation_status: string
+          storage_path: string | null
+          subcategory_id: string | null
+          subtitle_path: string | null
+          subtitle_url: string | null
+          tags: string[] | null
           title: string | null
           url: string
           user_id: string
+          viewers_count: number
+          visibility: string
         }
         ComputedFields: never
         Insert: {
           category?: string | null
+          country?: string | null
+          cover_path?: string | null
+          cover_url?: string | null
           created_at?: string
+          credits?: string | null
           description?: string | null
+          duration_seconds?: number | null
+          featured?: boolean
           id?: string
+          is_short?: boolean
           item_date?: string | null
+          language?: string | null
           media_type: string
+          moderation_status?: string
+          storage_path?: string | null
+          subcategory_id?: string | null
+          subtitle_path?: string | null
+          subtitle_url?: string | null
+          tags?: string[] | null
           title?: string | null
           url: string
           user_id: string
+          viewers_count?: number
+          visibility?: string
         }
         Update: {
           category?: string | null
+          country?: string | null
+          cover_path?: string | null
+          cover_url?: string | null
           created_at?: string
+          credits?: string | null
           description?: string | null
+          duration_seconds?: number | null
+          featured?: boolean
           id?: string
+          is_short?: boolean
           item_date?: string | null
+          language?: string | null
           media_type?: string
+          moderation_status?: string
+          storage_path?: string | null
+          subcategory_id?: string | null
+          subtitle_path?: string | null
+          subtitle_url?: string | null
+          tags?: string[] | null
           title?: string | null
           url?: string
           user_id?: string
+          viewers_count?: number
+          visibility?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "talent_media_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "yat_subcategories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       talent_presence: {
         Row: {
@@ -3415,6 +3648,7 @@ export type Database = {
           id: string
           is_primary: boolean | null
           is_public: boolean
+          media_ids: string[] | null
           slug: string | null
           title: string
           updated_at: string
@@ -3430,6 +3664,7 @@ export type Database = {
           id?: string
           is_primary?: boolean | null
           is_public?: boolean
+          media_ids?: string[] | null
           slug?: string | null
           title: string
           updated_at?: string
@@ -3444,6 +3679,7 @@ export type Database = {
           id?: string
           is_primary?: boolean | null
           is_public?: boolean
+          media_ids?: string[] | null
           slug?: string | null
           title?: string
           updated_at?: string
@@ -4326,6 +4562,12 @@ export type Database = {
       is_employer: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_verified_org: { Args: { _id: string }; Returns: boolean }
+      media_audience: {
+        Args: { _owner: string; _visibility: string }
+        Returns: boolean
+      }
+      media_interaction_counts: { Args: { _id: string }; Returns: Json }
+      media_readable: { Args: { _id: string }; Returns: boolean }
       password_change_required: {
         Args: Record<PropertyKey, never>
         Returns: boolean

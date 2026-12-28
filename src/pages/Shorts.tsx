@@ -1,3 +1,4 @@
+import CreatorFollow from '@/components/media/CreatorFollow';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,6 +9,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Heart, MessageCircle, Share2, Music, Volume2, VolumeX, Play, ArrowLeft, AlertTriangle, Send, Plus, Check, RefreshCw, CornerDownRight, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import ShareMenu from '@/components/share/ShareMenu';
+import MediaPublishDialog from '@/components/media/MediaPublishDialog';
+import SaveButton from '@/components/SaveButton';
+import {resolveMedia} from '@/lib/mediaLibrary';
+import {useConnectedT} from '@/i18n/connected';
 
 interface Short {
   id: string;          // unique key in list (may be suffixed)
@@ -47,6 +52,8 @@ const shuffle = <T,>(arr: T[]): T[] => {
 
 const ShortsPage: React.FC = () => {
   const navigate = useNavigate();
+  const tr=useConnectedT();
+  const [loadError,setLoadError]=useState(false);
   const [shorts, setShorts] = useState<Short[]>([]);
   const [loading, setLoading] = useState(true);
   const [muted, setMuted] = useState(true);
@@ -70,6 +77,7 @@ const ShortsPage: React.FC = () => {
   const sessionDelta = useRef<Map<string, number>>(new Map()); // realId -> unsaved delta
   const lastTickRef = useRef<{ key: string; t: number } | null>(null);
   const flushTimer = useRef<any>(null);
+  const countedViews=useRef(new Set<string>());
   const [newCount, setNewCount] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -111,7 +119,7 @@ const ShortsPage: React.FC = () => {
     let q = supabase
       .from('talent_media')
       .select('*')
-      .in('media_type', ['short', 'video'])
+      .or('media_type.eq.video,and(media_type.in.(image,photo),url.ilike.%.mp4%)')
       .order('created_at', { ascending: false })
       .limit(30);
     if (latestCreatedAt.current) q = q.gt('created_at', latestCreatedAt.current);
@@ -146,6 +154,8 @@ const ShortsPage: React.FC = () => {
 
   const load = async () => {
     setLoading(true);
+    setLoadError(false);
+    try {
     const { data: { user } } = await supabase.auth.getUser();
     setCurrentUser(user?.id || null);
 
@@ -188,7 +198,7 @@ const ShortsPage: React.FC = () => {
     let query = supabase
       .from('talent_media')
       .select('*')
-      .in('media_type', ['short', 'video'])
+      .or('media_type.eq.video,and(media_type.in.(image,photo),url.ilike.%.mp4%)')
       .order('created_at', { ascending: false })
       .limit(100);
 
@@ -196,14 +206,16 @@ const ShortsPage: React.FC = () => {
       query = query.in('user_id', followedIds);
     }
 
-    let { data } = await query;
+    let { data,error } = await query.abortSignal(AbortSignal.timeout(15000));
+    if(error)throw error;
     if (!data || data.length === 0) {
       const fallback = await supabase
         .from('talent_media')
         .select('*')
-        .in('media_type', ['short', 'video'])
+        .or('media_type.eq.video,and(media_type.in.(image,photo),url.ilike.%.mp4%)')
         .order('created_at', { ascending: false })
         .limit(50);
+      if(fallback.error)throw fallback.error;
       data = fallback.data || [];
     }
 
@@ -211,11 +223,13 @@ const ShortsPage: React.FC = () => {
     const head = (data || []).slice(0, 5);
     const tail = shuffle((data || []).slice(5));
     const items = [...head, ...tail];
+    const requested=new URLSearchParams(window.location.search).get('v');
+    if(requested){const selected=await supabase.from('talent_media').select('*').eq('id',requested).maybeSingle();if(selected.data){const i=items.findIndex(m=>m.id===requested);if(i>=0)items.splice(i,1);items.unshift(selected.data)}}
     if (items[0]?.created_at) latestCreatedAt.current = items[0].created_at;
     items.forEach((i: any) => seenRealIds.current.add(i.id));
     const enriched = await enrich(items, user?.id);
     setShorts(enriched);
-    setLoading(false);
+    } catch { setLoadError(true); } finally { setLoading(false); }
   };
 
   // Persist accumulated session deltas + flags to short_engagements
@@ -239,11 +253,13 @@ const ShortsPage: React.FC = () => {
         user_id: currentUser,
         media_id: r.media_id,
         watch_seconds: (ex?.watch_seconds ? Number(ex.watch_seconds) : 0) + r.watch_seconds,
-        view_count: (ex?.view_count ?? 0) + 1,
+        view_count: (ex?.view_count ?? 0) + ((watchAccum.current.get(r.media_id)||0)>=3&&!countedViews.current.has(r.media_id)?1:0),
         updated_at: new Date().toISOString(),
       };
     });
-    await supabase.from('short_engagements').upsert(payload, { onConflict: 'user_id,media_id' });
+    const result=await supabase.from('short_engagements').upsert(payload, { onConflict: 'user_id,media_id' });
+    if(result.error){rows.forEach(r=>sessionDelta.current.set(r.media_id,(sessionDelta.current.get(r.media_id)||0)+r.watch_seconds));toast.error(tr('error'));}
+    else payload.filter(p=>p.view_count>0).forEach(p=>countedViews.current.add(p.media_id));
   };
 
   const recordEngagement = (s: Short, kind: 'watch' | 'like' | 'pass', weight = 1) => {
@@ -280,7 +296,8 @@ const ShortsPage: React.FC = () => {
     const commentCount = new Map<string, number>();
     (commentsAgg.data as any[] || []).forEach((c: any) => commentCount.set(c.media_id, (commentCount.get(c.media_id) || 0) + 1));
     const mineSet = new Set((mineLikes.data as any[] || []).map((l: any) => l.media_id));
-    return items.map((i, k) => ({
+    const resolved=await Promise.all(items.map(resolveMedia));
+    return resolved.map((i: any, k) => ({
       id: `${i.id}-${Date.now()}-${k}`,
       realId: i.id,
       user_id: i.user_id,
@@ -301,7 +318,9 @@ const ShortsPage: React.FC = () => {
         const v = e.target as HTMLVideoElement;
         const idx = Number(v.dataset.idx);
         if (e.intersectionRatio > 0.7) {
-          v.play().catch(() => {});
+          videoRefs.current.forEach(other=>{if(other!==v)other?.pause()});
+          window.dispatchEvent(new Event("yat-video-play"));
+          if(!document.hidden)v.play().catch(() => {});
           setActiveIdx(idx);
         } else {
           v.pause();
@@ -310,7 +329,9 @@ const ShortsPage: React.FC = () => {
       { threshold: [0, 0.7, 1] }
     );
     videoRefs.current.forEach(v => v && observer.observe(v));
-    return () => observer.disconnect();
+    const hide=()=>{if(document.hidden)videoRefs.current.forEach(v=>v?.pause())};
+    document.addEventListener("visibilitychange",hide);
+    return () => { observer.disconnect();videoRefs.current.forEach(v=>v?.pause());document.removeEventListener("visibilitychange",hide); };
   }, [shorts]);
 
   const prevActiveRef = useRef<number>(-1);
@@ -353,7 +374,7 @@ const ShortsPage: React.FC = () => {
     let query = supabase
       .from('talent_media')
       .select('*')
-      .in('media_type', ['short', 'video'])
+      .or('media_type.eq.video,and(media_type.in.(image,photo),url.ilike.%.mp4%)')
       .limit(50);
     if (exclude.length > 0 && exclude.length < 200) {
       query = query.not('id', 'in', `(${exclude.join(',')})`);
@@ -610,7 +631,8 @@ const ShortsPage: React.FC = () => {
       const { data: urlData } = supabase.storage.from('profile-files').getPublicUrl(path);
       const { error } = await supabase.from('talent_media').insert({
         user_id: currentUser,
-        media_type: 'short',
+        media_type: 'video',
+        is_short: true,
         url: urlData.publicUrl,
         title: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || null,
       });
@@ -654,16 +676,7 @@ const ShortsPage: React.FC = () => {
         </Button>
         <span className="text-white font-semibold text-sm bg-black/30 px-3 py-1 rounded-full pointer-events-auto">Shorts</span>
         <div className="flex items-center gap-2 pointer-events-auto">
-          <Button
-            size="icon" variant="secondary" className="rounded-full h-9 w-9"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            title="Publier un short"
-          >
-            {uploading
-              ? <div className="h-4 w-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-              : <Upload className="h-4 w-4" />}
-          </Button>
+          <MediaPublishDialog kind="video" short onDone={refreshTop}/>
           <Button size="icon" variant="secondary" className="rounded-full h-9 w-9" onClick={() => setMuted(m => !m)}>
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </Button>
@@ -713,7 +726,7 @@ const ShortsPage: React.FC = () => {
 
       {loading ? (
         <div className="h-full flex items-center justify-center text-white/70 text-sm">Chargement...</div>
-      ) : shorts.length === 0 ? (
+      ) : loadError ? (<div role="alert" className="h-full flex flex-col items-center justify-center text-white gap-3"><p>{tr("error")}</p><Button onClick={load}>Réessayer</Button></div>) : shorts.length === 0 ? (
         <div className="h-full flex flex-col items-center justify-center text-white/70 text-sm gap-2 px-6 text-center">
           <Play className="h-10 w-10 opacity-40" />
           <p>Aucun Short pour l'instant.</p>
@@ -730,17 +743,18 @@ const ShortsPage: React.FC = () => {
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-white/80">
                     <AlertTriangle className="h-10 w-10 mb-2 text-yellow-400" />
                     <p className="text-sm">Vidéo indisponible</p>
+                    <Button variant="secondary" onClick={()=>setVideoErrors(p=>({...p,[short.id]:false}))}>Réessayer</Button>
                   </div>
                 ) : (
                   <video
                     ref={el => (videoRefs.current[idx] = el)}
                     data-idx={idx}
                     src={short.url}
-                    className="absolute inset-0 w-full h-full object-cover"
+                    className="absolute inset-0 w-full h-full object-contain"
                     loop
                     muted={muted}
                     playsInline
-                    preload={Math.abs(idx - activeIdx) <= 2 ? 'auto' : 'metadata'}
+                    preload={Math.abs(idx - activeIdx) <= 1 ? 'auto' : 'none'}
                     onClick={() => handleTap(short, idx)}
                     onTimeUpdate={(e) => {
                       const v = e.currentTarget;
@@ -784,7 +798,8 @@ const ShortsPage: React.FC = () => {
                     </div>
                     <span className="text-xs mt-1 font-semibold">{short.comments_count || 0}</span>
                   </button>
-                  <ShareMenu url={`${window.location.origin}/media?tab=shorts&v=${short.realId}`} title={short.title || 'Short'}>
+                  <SaveButton type="media" id={short.realId} title={short.title||"Short"} link={`/shorts?v=${short.realId}`}/>
+                  <ShareMenu url={`${window.location.origin}/shorts?v=${short.realId}`} title={short.title || 'Short'}>
                     <button className="flex flex-col items-center text-white">
                       <div className="bg-black/40 backdrop-blur-sm rounded-full p-2.5">
                         <Share2 className="h-6 w-6" />
@@ -806,19 +821,12 @@ const ShortsPage: React.FC = () => {
                         <AvatarImage src={short.profile?.avatar_url || undefined} />
                         <AvatarFallback>{short.profile?.name?.[0] || 'U'}</AvatarFallback>
                       </Avatar>
-                      {!isSelf && (
-                        <button
-                          onClick={(e) => { e.preventDefault(); toggleFollow(short.user_id); }}
-                          className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full h-5 w-5 flex items-center justify-center border-2 border-black ${isFollowing ? 'bg-emerald-500' : 'bg-red-500'}`}
-                        >
-                          {isFollowing ? <Check className="h-3 w-3 text-white" /> : <Plus className="h-3 w-3 text-white" />}
-                        </button>
-                      )}
                     </Link>
                     <Link to={`/talent/${short.user_id}`} className="font-semibold text-sm hover:underline">
                       @{short.profile?.name || 'user'}
                     </Link>
                   </div>
+                  <CreatorFollow creatorId={short.user_id} userId={currentUser}/>
                   {short.title && <p className="text-sm font-semibold mb-1 line-clamp-1">{short.title}</p>}
                   {short.description && <p className="text-xs opacity-90 line-clamp-2">{short.description}</p>}
                   <div className="flex items-center gap-1.5 mt-2 text-xs opacity-90">

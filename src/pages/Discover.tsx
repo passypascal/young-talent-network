@@ -1,3 +1,4 @@
+import {resolveMedia,effectiveMediaType} from '@/lib/mediaLibrary';
 import AdBanner from '@/components/AdBanner';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -76,9 +77,9 @@ const Discover: React.FC = () => {
           ...(reqs.data ?? []).map(r => ({ type: 'request' as SavedType, id: r.id, title: r.title, sub: [r.request_type, r.domain, r.city, r.country].filter(Boolean).join(' · '), link: `/talent-marketplace?request=${r.id}`, date: r.created_at, country: r.country, city: r.city, field: r.domain })),
         ];
       }
-      const { data, error } = await supabase.from('talent_media').select('id,title,url,media_type,category,created_at').in('media_type', ['photo', 'image', 'video', 'youtube']).order('created_at', { ascending: false }).limit(60);
+      const { data, error } = await supabase.from('talent_media').select('id,title,url,media_type,category,created_at,storage_path,cover_path').in('media_type', ['photo', 'image', 'video', 'youtube']).order('created_at', { ascending: false }).limit(60);
       if (error) throw error;
-      return (data ?? []).map(m => ({ type: 'media' as SavedType, id: m.id, title: m.title || m.category || m.media_type, sub: m.media_type, image: ['photo', 'image'].includes(m.media_type) ? m.url : null, link: '/media', date: m.created_at, field: m.category }));
+      return (await Promise.all((data ?? []).map(resolveMedia))).map(m => ({ type: 'media' as SavedType, id: m.id, title: m.title || m.category || m.media_type, sub: m.media_type, image: effectiveMediaType(m)==='image' ? m.url : null, link: `/media/${m.id}`, date: m.created_at, field: m.category }));
     },
   });
 

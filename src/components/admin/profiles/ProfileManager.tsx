@@ -1,3 +1,4 @@
+import {resolveMedia} from '@/lib/mediaLibrary';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -40,7 +41,7 @@ const MemberWorkspace: React.FC<{ userId: string; actorId: string; onBack: () =>
         db.from('talent_experiences').select('*').eq('user_id', userId).order('start_date', { ascending: false, nullsFirst: true }).order('id'),
         db.from('talent_education').select('*').eq('user_id', userId).order('start_year', { ascending: false, nullsFirst: true }).order('id'),
         db.from('talent_achievements').select('*').eq('user_id', userId).order('date', { ascending: false, nullsFirst: true }).order('id'),
-        db.from('talent_media').select('id, media_type, url, title, category, created_at').eq('user_id', userId).in('category', ['cv', 'document']).order('created_at', { ascending: false }).order('id'),
+        db.from('talent_media').select('id, media_type, url, title, category, created_at, storage_path,cover_path').eq('user_id', userId).in('category', ['cv', 'document']).order('created_at', { ascending: false }).order('id'),
         db.from('posts').select('id, content, status, created_at').eq('user_id', userId).eq('publication_identity', 'personal').order('created_at', { ascending: false }).order('id').limit(30),
         getProfileContacts([userId]),
       ]);
@@ -48,7 +49,7 @@ const MemberWorkspace: React.FC<{ userId: string; actorId: string; onBack: () =>
       return {
         profile: (row ? { ...row, phone: contacts[userId]?.phone ?? null } : null) as Record<string, any> | null,
         experiences: (must(experiences) ?? []) as any[], education: (must(education) ?? []) as any[], achievements: (must(achievements) ?? []) as any[],
-        documents: (must(media) ?? []) as any[], posts: (must(posts) ?? []) as any[],
+        documents: await Promise.all(((must(media) ?? []) as any[]).map(resolveMedia)), posts: (must(posts) ?? []) as any[],
       };
     },
   });

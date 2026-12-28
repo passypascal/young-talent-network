@@ -1,0 +1,16 @@
+import React,{useState} from 'react';
+import {Link} from 'react-router-dom';
+import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
+import {supabase} from '@/integrations/supabase/client';
+import {useConnectedT} from '@/i18n/connected';
+import DataState from '@/components/DataState';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
+import {toast} from 'sonner';
+export default function MediaPlaylists({userId,mediaId}:{userId?:string|null;mediaId?:string}){
+ const tr=useConnectedT(),qc=useQueryClient(),[title,setTitle]=useState(''),[selected,setSelected]=useState(''),[confirm,setConfirm]=useState(false);const q=useQuery({queryKey:['media-playlists',userId],enabled:!!userId,queryFn:async()=>{const {data,error}=await supabase.from('media_playlists').select('*').eq('user_id',userId!).order('created_at',{ascending:false}).limit(100);if(error)throw error;return data}});
+ const items=useQuery({queryKey:['media-playlist-items',selected,q.data],enabled:!!selected,queryFn:async()=>{const ids=q.data?.find(l=>l.id===selected)?.media_ids||[];if(!ids.length)return [];const {data,error}=await supabase.from('talent_media').select('id,title').in('id',ids);if(error)throw error;return ids.map(id=>data.find(m=>m.id===id)).filter(Boolean)}});
+ const m=useMutation({mutationFn:async(action:string)=>{if(!userId)throw Error(tr('signIn'));const ids=q.data?.find(l=>l.id===selected)?.media_ids||[];const res=action==='create'?await supabase.from('media_playlists').insert({title:title.trim(),user_id:userId}):await supabase.from('media_playlists').update({media_ids:[...new Set([...ids,mediaId!])]}).eq('id',selected).eq('user_id',userId);if(res.error)throw res.error},onSuccess:()=>{setConfirm(false);setTitle('');qc.invalidateQueries({queryKey:['media-playlists']})},onError:()=>toast.error(tr('error'))});if(!userId)return null;
+ return <section className="border rounded-xl p-4 space-y-3"><h2 className="font-semibold">{tr('mediaPlaylists')}</h2><div className="flex gap-2"><Input aria-label={tr('mediaCreatePlaylist')} value={title} onChange={e=>{setTitle(e.target.value);setConfirm(false)}} maxLength={100}/><Button disabled={!title.trim()||m.isPending} onClick={()=>confirm?m.mutate('create'):setConfirm(true)}>{tr(confirm?'confirm':'mediaPreview')}</Button></div><DataState loading={q.isPending} error={q.isError?'error':null} onRetry={()=>q.refetch()} empty={!q.data?.length}><Select value={selected} onValueChange={setSelected}><SelectTrigger aria-label={tr('mediaPlaylists')}><SelectValue placeholder={tr('mediaPlaylists')}/></SelectTrigger><SelectContent>{q.data?.map(l=><SelectItem value={l.id} key={l.id}>{l.title}</SelectItem>)}</SelectContent></Select>{selected&&<>{mediaId&&<Button disabled={m.isPending} onClick={()=>m.mutate('add')}>{tr('confirm')}</Button>}<DataState loading={items.isPending} error={items.isError?'error':null} onRetry={()=>items.refetch()} empty={!items.data?.length}>{items.data?.map(i=><Link key={i.id} to={`/media/${i.id}`} className="block text-primary">{i.title}</Link>)}</DataState></>}</DataState></section>;
+}

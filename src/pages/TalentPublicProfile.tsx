@@ -1,3 +1,4 @@
+import {resolveMedia,effectiveMediaType} from '@/lib/mediaLibrary';
 import { VerificationBadges } from '@/components/VerificationBadges';
 import MemberShop from '@/components/admin/MemberShop';
 import React, { useState, useEffect } from 'react';
@@ -99,7 +100,7 @@ const TalentPublicProfile: React.FC = () => {
       if (profileRes.data) { const c = (await getProfileContacts([id as string]))[id as string]; setProfile({ ...(profileRes.data as any), email: c?.email ?? null, phone: c?.phone ?? null }); }
       if (eduRes.data) setEducation(eduRes.data);
       if (achRes.data) setAchievements(achRes.data);
-      if (mediaRes.data) setMedia(mediaRes.data);
+      if (mediaRes.data) setMedia((await Promise.all(mediaRes.data.map(resolveMedia))).map(m=>({...m,media_type:effectiveMediaType(m)})));
       if (linksRes.data) setSocialLinks(linksRes.data);
       if (skillsRes.data) setSkills(skillsRes.data.map((s: any) => s.skills?.name).filter(Boolean));
       if (catsRes.data) setCategories(catsRes.data);

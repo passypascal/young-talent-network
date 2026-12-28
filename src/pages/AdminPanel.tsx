@@ -1,3 +1,4 @@
+import MediaAdmin from '@/components/media/MediaAdmin';
 import SuperAdminPanel from '@/components/admin/SuperAdminPanel';
 import ProfileManager from '@/components/admin/profiles/ProfileManager';
 import CreateProfileDialog from '@/components/admin/profiles/CreateProfileDialog';
@@ -645,6 +646,7 @@ const AdminPanel: React.FC = () => {
 
         {/* Moderation Tab */}
         <TabsContent value="moderation" className="space-y-4">
+          <MediaAdmin />
           <ModerationReportsPanel />
           <Card>
             <CardHeader><CardTitle>Recent Posts</CardTitle></CardHeader>

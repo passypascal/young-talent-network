@@ -85,6 +85,41 @@
       "when": 1798109016848,
       "tag": "0011_require_temporary_password_change",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798452239597,
+      "tag": "0012_media_library_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798452532378,
+      "tag": "0013_media_validation_and_stats",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798452709956,
+      "tag": "0014_media_cv_links_and_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798452785728,
+      "tag": "0015_media_follow_and_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798452867361,
+      "tag": "0016_video_playlists_and_service_references",
+      "breakpoints": true
     }
   ]
 }

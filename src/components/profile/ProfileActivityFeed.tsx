@@ -82,7 +82,7 @@ export const ProfileActivityFeed: React.FC<Props> = ({ userIds, title = 'Activit
         ...(jobRes.data || []).map((j: any) => ({ id: `jo-${j.id}`, kind: 'job' as const, title: j.title, subtitle: j.location, date: j.created_at, link: `/work`, user_id: j.organization_id })),
         ...(liveRes.data || []).map((l: any) => ({ id: `li-${l.id}`, kind: 'live' as const, title: l.title, subtitle: l.category, date: l.started_at || l.created_at, link: `/live`, user_id: l.streamer_id })),
         ...(mkRes.data || []).map((m: any) => ({ id: `mk-${m.id}`, kind: 'listing' as const, title: m.title, subtitle: m.price ? `${m.price} ${m.currency || ''}` : m.category, date: m.created_at, link: `/marketplace`, user_id: m.user_id })),
-        ...(mdRes.data || []).map((m: any) => ({ id: `md-${m.id}`, kind: 'media' as const, title: m.title || m.media_type, subtitle: m.media_type, date: m.created_at, link: `/media`, user_id: m.user_id })),
+        ...(mdRes.data || []).map((m: any) => ({ id: `md-${m.id}`, kind: 'media' as const, title: m.title || m.media_type, subtitle: m.media_type, date: m.created_at, link: `/media/${m.id}`, user_id: m.user_id })),
       ];
 
       merged.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());

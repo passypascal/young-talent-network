@@ -1,3 +1,4 @@
+import {Link} from 'react-router-dom';
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -161,11 +162,12 @@ const PortfolioGallery: React.FC<Props> = ({ userId, ownerId, items, onChanged }
           {preview && (
             <div className="space-y-2">
               <h3 className="font-semibold text-lg">{preview.title || preview.media_type}</h3>
+              <Button asChild variant="outline"><Link to={`/media/${preview.id}`}>YAT Media</Link></Button>
               {(preview.media_type === 'image' || preview.media_type === 'photo') && (
                 <img src={preview.url} alt={preview.title || ''} className="w-full max-h-[70vh] object-contain rounded" />
               )}
               {preview.media_type === 'video' && (
-                <video src={preview.url} controls className="w-full max-h-[70vh] rounded" />
+                <video onPlay={()=>window.dispatchEvent(new Event("yat-video-play"))} src={preview.url} controls className="w-full max-h-[70vh] rounded" />
               )}
               {preview.media_type === 'audio' && (
                 <audio src={preview.url} controls className="w-full" />

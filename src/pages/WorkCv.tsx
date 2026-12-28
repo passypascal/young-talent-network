@@ -1,3 +1,4 @@
+import CvMediaSelection from '@/components/media/CvMediaSelection';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileText } from 'lucide-react';
@@ -48,6 +49,7 @@ const WorkCv: React.FC = () => {
                   <CvItems type="experience" userId={userId} rows={data.experiences} verifications={data.verifications} />
                   <CvItems type="education" userId={userId} rows={data.education} verifications={data.verifications} />
                   <CvItems type="achievement" userId={userId} rows={data.achievements} verifications={data.verifications} />
+                  <CvMediaSelection userId={userId}/>
                   <CvSkills userId={userId} skills={data.skills} catalog={data.catalog} languages={data.profile?.languages ?? []} mediaCount={data.mediaCount} />
                 </div>
               )}

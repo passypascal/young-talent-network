@@ -1,3 +1,4 @@
+import {resolveMedia} from '@/lib/mediaLibrary';
 import React, { useEffect, useState } from 'react';
 import DeclarationBadge from '@/components/work/DeclarationBadge';
 import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
@@ -32,13 +33,13 @@ const PublicCV: React.FC = () => {
       (supabase.from('talent_education') as any).select('*').eq('user_id', uid).order('start_year', { ascending: false }),
       supabase.from('talent_achievements').select('*').eq('user_id', uid).order('date', { ascending: false }),
       supabase.from('user_skills').select('*, skills(name, category)').eq('user_id', uid),
-      supabase.from('talent_media').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(8),
+      resume.media_ids?.length ? supabase.from('talent_media').select('*').eq('visibility','public').eq('user_id',uid).in('id',resume.media_ids) : resume.media_ids ? Promise.resolve({data:[],error:null}) : supabase.from('talent_media').select('*').eq('visibility','public').eq('user_id', uid).order('created_at', { ascending: false }).limit(8),
       (supabase.from('talent_experiences') as any).select('*').eq('user_id', uid).order('start_date', { ascending: false }),
       (supabase.from('cv_verifications') as any).select('item_type, item_id, status, organization_name, decided_role, decided_at').eq('talent_id', uid).eq('status', 'approved'),
     ]);
     setExtras({
       profile: p.data ? { ...(p.data as any), ...((await getProfileContacts([uid]))[uid] || {}) } : null, education: ed.data || [], achievements: ac.data || [],
-      skills: sk.data || [], media: md.data || [], experiences: ex.data || [], languages: [], verifications: vf.data || [],
+      skills: sk.data || [], media: await Promise.all((md.data || []).map(resolveMedia)), experiences: ex.data || [], languages: [], verifications: vf.data || [],
     });
     setLoading(false);
   };

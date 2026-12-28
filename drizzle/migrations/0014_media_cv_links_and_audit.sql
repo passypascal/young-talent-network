@@ -1,0 +1,8 @@
+ALTER TABLE public.talent_resumes ADD COLUMN IF NOT EXISTS media_ids uuid[];
+CREATE INDEX IF NOT EXISTS resume_media_ids_idx ON public.talent_resumes USING gin(media_ids);
+CREATE FUNCTION public.guard_resume_media() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF NEW.media_ids IS NOT NULL AND EXISTS(SELECT 1 FROM unnest(NEW.media_ids) m(id) WHERE NOT EXISTS(SELECT 1 FROM public.talent_media t WHERE t.id=m.id AND t.user_id=NEW.user_id AND t.visibility='public')) THEN RAISE EXCEPTION 'CV media must be public and owned by the talent'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER resume_media_guard BEFORE INSERT OR UPDATE ON public.talent_resumes FOR EACH ROW EXECUTE FUNCTION public.guard_resume_media();
+CREATE POLICY "Public audience protected media" ON storage.objects FOR SELECT TO anon USING(bucket_id='media-private' AND (EXISTS(SELECT 1 FROM public.talent_media m WHERE m.visibility='public' AND name IN(m.storage_path,m.cover_path,m.subtitle_path)) OR EXISTS(SELECT 1 FROM public.music_tracks m WHERE m.visibility='public' AND name IN(m.storage_path,m.cover_path))));
+CREATE TRIGGER media_staff_audit AFTER INSERT OR UPDATE OR DELETE ON public.talent_media FOR EACH ROW EXECUTE FUNCTION public.log_staff_action();
+CREATE TRIGGER music_staff_audit AFTER INSERT OR UPDATE OR DELETE ON public.music_tracks FOR EACH ROW EXECUTE FUNCTION public.log_staff_action();
+CREATE TRIGGER media_moderation_audit AFTER UPDATE ON public.moderation_reports FOR EACH ROW EXECUTE FUNCTION public.log_staff_action();

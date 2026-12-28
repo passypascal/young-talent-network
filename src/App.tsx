@@ -36,6 +36,7 @@ import TalentPublicProfile from "./pages/TalentPublicProfile";
 import AgentProfile from "./pages/AgentProfile";
 import OrganizationHub from "./pages/OrganizationHub";
 import Media from "./pages/Media";
+import MediaDetail from "./pages/MediaDetail";
 import Marketplace from "./pages/Marketplace";
 import Social from "./pages/Social";
 import YatDatabase from "./pages/YatDatabase";
@@ -118,6 +119,7 @@ const App = () => {
                 <Route path="/tv" element={<OnlineTV />} />
                 <Route path="/live" element={<Live />} />
                 <Route path="/media" element={<Media />} />
+                <Route path="/media/:id" element={<MediaDetail />} />
                 <Route path="/work" element={<Work />} />
                 <Route path="/work/cv" element={<WorkCv />} />
                 <Route path="/work/employer" element={<WorkEmployer />} />

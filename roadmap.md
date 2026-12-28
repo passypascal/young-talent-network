@@ -77,3 +77,12 @@
 - [x] Commandes vocales reliées aux pages, à la recherche, aux brouillons et aux statistiques ; confirmation avant toute publication ou modification.
 - [x] Permissions vérifiées côté serveur ; historique des actions consultable et effaçable.
 - Non vérifié : statistiques et pages d'administration à la voix avec le compte super administrateur ; micro sur un vrai téléphone.
+
+## YAT Media — demande actuelle
+- [ ] Corriger types de médias, chargement, filtres et navigation vers musique/Shorts.
+- [ ] Bibliothèque, détails partageables, lecteurs, favoris, commentaires et historique privé.
+- [ ] Publication avec aperçu, progression, métadonnées et stockage protégé ; édition propriétaire.
+- [ ] Lecteur musical persistant, volume, répétition, aléatoire et file d’attente.
+- [ ] Vérifier ordinateur, mobile, erreurs réseau et règles de visibilité.
+- [ ] Essais avec enregistrement privé : attendent l’accord du propriétaire.
+- [ ] Connexions avancées (candidatures, produits, cours, événements), playlists vidéo et modération étendue.

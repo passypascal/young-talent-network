@@ -1,3 +1,4 @@
+import {resolveMedia,effectiveMediaType} from '@/lib/mediaLibrary';
 import MemberShop from '@/components/admin/MemberShop';
 import React, { useState, useEffect, useRef } from 'react';
 import { PUBLIC_PROFILE_COLUMNS, getProfileContacts } from '@/lib/profileContact';
@@ -80,7 +81,7 @@ const Profile: React.FC = () => {
       if (presenceRes.data) setTalentPresence(presenceRes.data);
       if (resumesRes.data) setResumes(resumesRes.data);
       if (achievementsRes.data) setAchievements(achievementsRes.data);
-      if (mediaRes.data) setMedia(mediaRes.data);
+      if (mediaRes.data) setMedia((await Promise.all(mediaRes.data.map(resolveMedia))).map(m=>({...m,media_type:effectiveMediaType(m)})));
       if (linksRes.data) setSocialLinks(linksRes.data);
       if (eduRes.data) setEducation(eduRes.data);
       if (badgesRes.data) setUserBadges(badgesRes.data);
