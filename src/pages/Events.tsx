@@ -1,3 +1,4 @@
+import {MediaReferenceList} from '@/components/media/MediaServiceLinks';
 import { AdBanner } from '@/components/AdBanner';
 import ContentIdentitySelector from '@/components/admin/ContentIdentitySelector';
 import { ContentIdentity, resolveContentOwner } from '@/lib/contentIdentity';
@@ -53,6 +54,7 @@ interface EventItem {
   capacity: number | null;
   is_virtual: boolean | null;
   organizer_id: string;
+  media_ids?: string[];
   latitude: number | null;
   longitude: number | null;
 }
@@ -451,7 +453,7 @@ const EventGrid: React.FC<EventGridProps> = ({ events, loading, error, onRetry, 
               </div>
             </div>
             {event.is_virtual && <Badge variant="secondary" className="text-[10px] mt-2">🌐 {t('events.online')}</Badge>}
-            {event.description && <p className="text-[11px] text-muted-foreground mt-2 line-clamp-2">{event.description}</p>}
+            <MediaReferenceList ids={event.media_ids}/>{event.description && <p className="text-[11px] text-muted-foreground mt-2 line-clamp-2">{event.description}</p>}
             <Button size="sm" className="w-full mt-3 text-xs" onClick={() => onJoin(event.id)}>{t('events.participate')}</Button>
           </div>
         </div>

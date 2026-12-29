@@ -1,3 +1,4 @@
+import {MediaReferenceList} from '@/components/media/MediaServiceLinks';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Clock, GraduationCap, Loader2, Search, Users } from 'lucide-react';
@@ -26,6 +27,7 @@ interface Course {
   price: number | null;
   thumbnail_url: string | null;
   instructor_id: string;
+  media_ids?: string[];
   instructorName: string | null;
 }
 
@@ -55,7 +57,7 @@ const LearningExplore: React.FC<LearningExploreProps> = ({ onBack }) => {
       try {
         const { data: courseRows, error: courseError } = await supabase
           .from('courses')
-          .select('id,title,description,category,level,duration_hours,price,thumbnail_url,instructor_id')
+          .select('id,title,description,category,level,duration_hours,price,thumbnail_url,instructor_id,media_ids')
           .order('created_at', { ascending: false })
           .limit(100);
         if (courseError) throw courseError;
@@ -246,7 +248,7 @@ const LearningExplore: React.FC<LearningExploreProps> = ({ onBack }) => {
                           {course.category && <Badge variant="outline">{course.category}</Badge>}
                           {course.level && <Badge variant="secondary">{t(`learning.level.${course.level}`)}</Badge>}
                         </div>
-                        {course.description && <p className="mt-3 line-clamp-3 text-sm text-muted-foreground">{course.description}</p>}
+                        <MediaReferenceList ids={course.media_ids}/>{course.description && <p className="mt-3 line-clamp-3 text-sm text-muted-foreground">{course.description}</p>}
                         {course.duration_hours != null && (
                           <div className="mt-3 flex items-center gap-1 text-sm text-muted-foreground">
                             <Clock className="h-4 w-4" />{t('learning.durationHours', { count: String(course.duration_hours) })}

@@ -1,3 +1,4 @@
+import {MediaReferenceList} from '@/components/media/MediaServiceLinks';
 import MarketplaceMedia from '@/components/MarketplaceMedia';
 import { imageUrl, mergeMedia } from '@/lib/marketplaceMedia';
 import MemberShop from '@/components/admin/MemberShop';
@@ -37,6 +38,7 @@ interface MarketplaceListing {
   type: string;
   location: string | null;
   media_urls: string[] | null;
+  media_ids?: string[];
   likes_count: number;
   views_count: number;
   created_at: string;
@@ -529,7 +531,7 @@ const Marketplace: React.FC = () => {
                 <div className="p-4 space-y-2">
                   <div className="flex items-start justify-between">
                     <div className="min-w-0">
-                      <h3 className="font-semibold text-sm text-foreground line-clamp-1">{item.title}</h3>
+                      <h3 className="font-semibold text-sm text-foreground line-clamp-1">{item.title}</h3><MediaReferenceList ids={item.media_ids}/>
                       <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{item.description}</p>
                     </div>
                     <Badge variant={item.type === 'service' ? 'default' : 'secondary'} className="text-[10px] shrink-0 ml-2">

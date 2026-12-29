@@ -120,6 +120,13 @@
       "when": 1798452867361,
       "tag": "0016_video_playlists_and_service_references",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798555329678,
+      "tag": "0017_protect_media_file_paths",
+      "breakpoints": true
     }
   ]
 }
