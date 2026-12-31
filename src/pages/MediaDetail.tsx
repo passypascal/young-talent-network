@@ -3,7 +3,7 @@ import MediaServiceLinks from '@/components/media/MediaServiceLinks';
 import {PostCreationDialog} from '@/components/PostCreationDialog';
 import CreatorFollow from '@/components/media/CreatorFollow';
 import MediaReportDialog from '@/components/media/MediaReportDialog';
-import React,{useState,useRef} from 'react';
+import React,{useState,useRef,useEffect} from 'react';
 import {Link,useParams} from 'react-router-dom';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {supabase} from '@/integrations/supabase/client';
@@ -20,10 +20,11 @@ import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/compo
 import {toast} from 'sonner';
 export default function MediaDetail(){
  const {id}=useParams(),tr=useConnectedT(),qc=useQueryClient(),music=useMusicPlayer();const [text,setText]=useState(''),[playerError,setPlayerError]=useState(false);const video=useRef<HTMLVideoElement>(null),lastSaved=useRef(-1);
+ useEffect(()=>{setPlayerError(false);lastSaved.current=-1;setText('')},[id]);
  const q=useQuery({queryKey:['media-detail',id],queryFn:async()=>{if(!/^[0-9a-f-]{36}$/i.test(id||''))throw Error('invalid');const {data,error}=await supabase.from('talent_media').select('*').eq('id',id!).maybeSingle();if(error)throw error;if(!data)throw Error('unavailable');const [profile,user]=await Promise.all([supabase.from('profiles').select('id,name,avatar_url').eq('id',data.user_id).maybeSingle(),supabase.auth.getUser()]);return {...await resolveMedia(data),profile:profile.data,userId:user.data.user?.id}}});
  const comments=useQuery({queryKey:['media-comments',id],enabled:!!q.data,queryFn:async()=>{const {data,error}=await supabase.from('media_comments').select('id,content,user_id,created_at').eq('media_id',id!).order('created_at',{ascending:false}).limit(100);if(error)throw error;return data}});
  const like=useQuery({queryKey:['media-like',id,q.data?.userId],enabled:!!q.data,queryFn:async()=>{const count=await supabase.from('media_likes').select('id',{count:'exact',head:true}).eq('media_id',id!);if(count.error)throw count.error;const mine=q.data?.userId?await supabase.from('media_likes').select('id').eq('media_id',id!).eq('user_id',q.data.userId).maybeSingle():{data:null,error:null};if(mine.error)throw mine.error;return {count:count.count||0,mine:mine.data}}});
- const write=useMutation({mutationFn:async(kind:string)=>{const uid=q.data?.userId;if(!uid)throw Error(tr('signIn'));let res;if(kind==='comment')res=await supabase.from('media_comments').insert({media_id:id!,user_id:uid,content:text.trim()});else res=like.data?.mine?await supabase.from('media_likes').delete().eq('id',like.data.mine.id):await supabase.from('media_likes').insert({media_id:id!,user_id:uid});if(res.error)throw res.error;},onSuccess:()=>{setText('');qc.invalidateQueries({queryKey:['media-comments',id]});qc.invalidateQueries({queryKey:['media-like',id]})},onError:()=>toast.error(tr('error'))});
+ const write=useMutation({mutationFn:async(kind:string)=>{const uid=q.data?.userId;if(!uid)throw Error(tr('signIn'));let res;if(kind==='comment')res=await supabase.from('media_comments').insert({media_id:id!,user_id:uid,content:text.trim()});else res=like.data?.mine?await supabase.from('media_likes').delete().eq('id',like.data.mine.id):await supabase.from('media_likes').insert({media_id:id!,user_id:uid});if(res.error)throw res.error;},onSuccess:()=>{setText('');qc.invalidateQueries({queryKey:['media-comments',id]});qc.invalidateQueries({queryKey:['media-like',id]});qc.invalidateQueries({queryKey:['media-stats',id]})},onError:()=>toast.error(tr('error'))});
  const similar=useQuery({queryKey:['media-similar',id,q.data?.category],enabled:!!q.data,queryFn:async()=>{let query=supabase.from('talent_media').select('id,title').eq('media_type','video').neq('id',id!).order('created_at',{ascending:false}).limit(6);if(q.data?.category)query=query.eq('category',q.data.category);const {data,error}=await query;if(error)throw error;return data}});
  const stats=useQuery({queryKey:['media-stats',id],enabled:!!q.data,queryFn:async()=>{const {data,error}=await supabase.rpc('media_interaction_counts',{_id:id!});if(error)throw error;return data as {viewers:number}|null}});
  const row=q.data;const kind=row?effectiveMediaType(row):'image';

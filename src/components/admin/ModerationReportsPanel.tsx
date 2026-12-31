@@ -69,11 +69,17 @@ const ModerationReportsPanel: React.FC = () => {
     if (!confirm('Supprimer définitivement ce contenu ?')) return;
     setActing(r.id);
     try {
-      if (r.content_type === 'post') await supabase.from('posts').delete().eq('id', r.content_id);
-      else if (r.content_type === 'comment') await supabase.from('comments').delete().eq('id', r.content_id);
-      else if (r.content_type === 'message') await supabase.from('messages').delete().eq('id', r.content_id);
-      await supabase.from('moderation_reports').update({ status: 'actioned', reviewed_at: new Date().toISOString() }).eq('id', r.id);
-      toast({ title: 'Contenu supprimé' });
+      const result = r.content_type === 'media'
+        ? await supabase.from('talent_media').update({moderation_status:'hidden'}).eq('id',r.content_id)
+        : r.content_type === 'post' ? await supabase.from('posts').delete().eq('id',r.content_id)
+        : r.content_type === 'comment' ? await supabase.from('comments').delete().eq('id',r.content_id)
+        : r.content_type === 'message' ? await supabase.from('messages').delete().eq('id',r.content_id)
+        : null;
+      if(!result) throw new Error('Ce type de contenu doit être traité depuis son espace de gestion.');
+      if(result.error) throw result.error;
+      const reportResult=await supabase.from('moderation_reports').update({ status: 'actioned', reviewed_at: new Date().toISOString() }).eq('id', r.id);
+      if(reportResult.error)throw reportResult.error;
+      toast({ title: r.content_type==='media'?'Média masqué':'Contenu supprimé' });
       load();
     } catch (e: any) {
       toast({ title: e.message, variant: 'destructive' });

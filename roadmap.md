@@ -78,11 +78,16 @@
 - [x] Permissions vérifiées côté serveur ; historique des actions consultable et effaçable.
 - Non vérifié : statistiques et pages d'administration à la voix avec le compte super administrateur ; micro sur un vrai téléphone.
 
-## YAT Media — demande actuelle
-- [ ] Corriger types de médias, chargement, filtres et navigation vers musique/Shorts.
-- [ ] Bibliothèque, détails partageables, lecteurs, favoris, commentaires et historique privé.
-- [ ] Publication avec aperçu, progression, métadonnées et stockage protégé ; édition propriétaire.
-- [ ] Lecteur musical persistant, volume, répétition, aléatoire et file d’attente.
-- [ ] Vérifier ordinateur, mobile, erreurs réseau et règles de visibilité.
-- [ ] Essais avec enregistrement privé : attendent l’accord du propriétaire.
-- [ ] Connexions avancées (candidatures, produits, cours, événements), playlists vidéo et modération étendue.
+## YAT Media — état actuel
+- [x] Types de médias, états de chargement/erreur/vide, filtres et navigation vers musique/Shorts corrigés ; sept médias existants affichés (deux photos, quatre vidéos, un audio historique).
+- [x] Bibliothèque paginée, détails partageables, lecteurs, favoris/commentaires, historique personnel, abonnements et playlists privées reliés aux données persistantes.
+- [x] Formulaire commun : aperçu puis confirmation, fichiers/miniatures/sous-titres, métadonnées internationales, progression, erreurs, édition propriétaire et stockage protégé.
+- [x] Lecteur musical persistant : volume, répétition, aléatoire, file d’attente et navigation ; morceaux existants et audio historique réutilisés.
+- [x] Sélection de médias publics dans le CV ; références de médias publics dans événements, cours et produits ; partage préparé dans YAT Social sans publication automatique.
+- [x] Administration des médias : masquage/mise en avant avec confirmation, signalements et journal des décisions.
+- [x] Tests : dix tests unitaires ; lecteur vidéo réel, audio persistant, Shorts à lecture unique, recherche/vide, mobile, CV, panne réseau et récupération, confirmation administrative, catalogue anonyme et absence d’historique personnel anonyme ; compilation OK.
+- Non essayé par décision du propriétaire : toute publication, upload final, commentaire, favori, abonnement, décision de modération ou modification réelle. Les écritures automatiques des essais finaux ont été interceptées.
+- Non vérifié : lecture et droits entre deux comptes sur un média privé réel (aucun média privé dans les données actuelles), téléchargement réel autorisé et sous-titres importés.
+- Limites restantes : sélection dédiée de médias dans chaque candidature, rattachement aux rediffusions Live, traitement serveur des codecs et création automatique de miniatures optimisées ; les fichiers audio restent dans leur format d’origine. Ces fonctions ne sont pas présentées comme opérationnelles.
+- Les vues comptent des spectateurs connectés enregistrés, pas une mesure exhaustive des visiteurs anonymes ; les anciennes données ne permettent pas de reconstituer les vues passées.
+- Aucun média ni compte d’essai créé, aucune invitation envoyée, aucune mise en production. Les règles Lovable Cloud s’appliquent aux données partagées avec le site publié.
