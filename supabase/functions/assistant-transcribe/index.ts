@@ -14,10 +14,11 @@ Deno.serve(async req => {
   try {
     const auth = req.headers.get('Authorization');
     const url = Deno.env.get('SUPABASE_URL'); const key = Deno.env.get('SUPABASE_ANON_KEY');
-    if (!auth || !url || !key) return Response.json({ error: 'Sign in required' }, { status: 401, headers });
+    if (!auth?.startsWith('Bearer ')) return Response.json({ error: 'Sign in required' }, { status: 401, headers });
+    if (!url || !key) return Response.json({ error: 'Service unavailable' }, { status: 503, headers });
     const client = createClient(url, key, { global: { headers: { Authorization: auth } } });
-    const { data: { user }, error } = await client.auth.getUser();
-    if (error || !user) return Response.json({ error: 'Sign in required' }, { status: 401, headers });
+    const { data, error } = await client.auth.getClaims(auth.slice(7));
+    if (error || !data?.claims?.sub || data.claims.role !== 'authenticated') return Response.json({ error: 'Sign in required' }, { status: 401, headers });
 
     const form = await req.formData().catch(() => null);
     const file = form?.get('audio');

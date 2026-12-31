@@ -75,7 +75,7 @@ export const AIAssistantChat = ({ fullPage = false }: { fullPage?: boolean }) =>
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { navigate('/auth'); throw new Error('signed out'); }
-      const { data, error } = await supabase.functions.invoke('assistant-companion', { body: {
+      const { data, error } = await supabase.functions.invoke('assistant-companion', { headers: { Authorization: `Bearer ${session.access_token}` }, body: {
         messages: next.slice(-20).map(({ role, content }) => ({ role, content })), language, page: location.pathname, voice: !!options.spoken,
       } });
       if (error) throw error;

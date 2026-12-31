@@ -32,6 +32,29 @@ export function plainSpeech(text: string) {
   return text.replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 1500);
 }
 
+export async function transcribeVoice(blob: Blob, language: string) {
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) return { problem: 'signInVoice' as const };
+  const form = new FormData();
+  form.append('audio', new File([blob], blob.type.includes('mp4') ? 'voice.mp4' : 'voice.webm', { type: blob.type || 'audio/webm' }));
+  form.append('language', language);
+  const invoke = (token: string) => supabase.functions.invoke('assistant-transcribe', {
+    body: form, headers: { Authorization: `Bearer ${token}` },
+  });
+  let result = await invoke(session.access_token);
+  if (result.error instanceof FunctionsHttpError && result.error.context.status === 401) {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error || !data.session?.access_token) return { problem: 'signInVoice' as const };
+    result = await invoke(data.session.access_token);
+  }
+  if (result.error) {
+    const status = result.error instanceof FunctionsHttpError ? result.error.context.status : 0;
+    return { problem: (status === 422 ? 'voiceEmpty' : status === 401 ? 'signInVoice' : 'voiceFailed') as VoiceProblem };
+  }
+  const text = typeof result.data?.text === 'string' ? result.data.text.trim() : '';
+  return text ? { text } : { problem: 'voiceEmpty' as const };
+}
+
 export function useVoiceAssistant(language: string, onTranscript: (text: string) => void, onProblem: (problem: VoiceProblem) => void) {
   const [phase, setPhase] = useState<VoicePhase>('idle');
   const [level, setLevel] = useState(0);
@@ -52,22 +75,17 @@ export function useVoiceAssistant(language: string, onTranscript: (text: string)
   const transcribe = useCallback(async (blob: Blob) => {
     setPhase('transcribing');
     try {
-      const form = new FormData();
-      form.append('audio', new File([blob], blob.type.includes('mp4') ? 'voice.mp4' : 'voice.webm', { type: blob.type || 'audio/webm' }));
-      form.append('language', language);
-      const { data, error } = await supabase.functions.invoke('assistant-transcribe', { body: form });
-      if (error) {
-        const status = error instanceof FunctionsHttpError ? error.context.status : 0;
-        callbacks.current.onProblem(status === 422 ? 'voiceEmpty' : status === 401 ? 'signInVoice' : 'voiceFailed'); return;
-      }
-      const text = typeof data?.text === 'string' ? data.text.trim() : '';
-      if (text) callbacks.current.onTranscript(text); else callbacks.current.onProblem('voiceEmpty');
+      const result = await transcribeVoice(blob, language);
+      if (result.problem) callbacks.current.onProblem(result.problem);
+      else callbacks.current.onTranscript(result.text);
     } catch { callbacks.current.onProblem('voiceFailed'); } finally { setPhase('idle'); }
   }, [language]);
 
   const start = useCallback(async () => {
     if (session.current) return;
     stopSpeaking(); // speaking over the assistant interrupts it
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.access_token) { callbacks.current.onProblem('signInVoice'); return; }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { callbacks.current.onProblem('voiceUnsupported'); return; }
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
