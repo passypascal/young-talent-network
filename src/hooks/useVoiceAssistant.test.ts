@@ -6,6 +6,18 @@ import { transcribeVoice } from './useVoiceAssistant';
 const audio = new Blob(['recording'], { type: 'audio/webm' });
 describe('voice authentication', () => {
   beforeEach(() => { vi.resetAllMocks(); });
+  it('treats a successful empty transcription as no speech, not a service failure', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'member-token' } } });
+    mocks.invoke.mockResolvedValue({ data: { text: '', reason: 'empty' }, error: null });
+    expect(await transcribeVoice(audio, 'fr')).toEqual({ problem: 'voiceEmpty' });
+    expect(mocks.refreshSession).not.toHaveBeenCalled();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+  it('still reports genuine transcription service failures', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'member-token' } } });
+    mocks.invoke.mockResolvedValue({ error: new FunctionsHttpError(new Response(null, { status: 502 })) });
+    expect(await transcribeVoice(audio, 'fr')).toEqual({ problem: 'voiceFailed' });
+  });
   it('does not send audio without a member session', async () => {
     mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
     expect(await transcribeVoice(audio, 'fr')).toEqual({ problem: 'signInVoice' });

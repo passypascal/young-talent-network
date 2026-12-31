@@ -24,12 +24,13 @@ Deno.serve(async req => {
     const file = form?.get('audio');
     const language = languageSchema.safeParse(form?.get('language'));
     if (!(file instanceof File) || !language.success) return Response.json({ error: 'Invalid request' }, { status: 400, headers });
-    if (file.size < 1024) return Response.json({ error: 'empty' }, { status: 422, headers });
     if (file.size > MAX_BYTES || !/^(audio|video)\//.test(file.type)) return Response.json({ error: 'Invalid audio' }, { status: 400, headers });
+    // No recognizable speech is an expected outcome, not a failed request.
+    if (file.size < 1024) return Response.json({ text: '', reason: 'empty' }, { headers });
 
     const result = await transcribeAudio({ model: 'openai/gpt-transcribe', file }) // no language hint: the spoken language is detected;
     const text = (typeof result === 'string' ? result : result.text ?? '').trim().slice(0, 4000);
-    if (!text) return Response.json({ error: 'empty' }, { status: 422, headers });
+    if (!text) return Response.json({ text: '', reason: 'empty' }, { headers });
     return Response.json({ text }, { headers });
   } catch (error) {
     console.error('transcription failed', error instanceof Error ? error.message.slice(0, 200) : 'Unknown');
